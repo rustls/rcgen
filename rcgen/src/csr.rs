@@ -95,9 +95,8 @@ impl CertificateSigningRequestParams {
 			.iter()
 			.ok_or(Error::CouldNotParseCertificationRequest)?
 			.collect::<Vec<_>>();
-		if !SignatureAlgorithm::supports_oid(&sig_alg_oid) {
-			return Err(Error::UnsupportedSignatureAlgorithm);
-		}
+		let sig_alg = SignatureAlgorithm::from_oid(&sig_alg_oid)
+			.ok_or(Error::UnsupportedSignatureAlgorithm)?;
 
 		csr.verify_signature()
 			.map_err(|_| Error::InvalidCertificationRequestSignature)?;
@@ -108,6 +107,10 @@ impl CertificateSigningRequestParams {
 			alg: PublicKeyAlgorithm::from_alg_id(&info.subject_pki.algorithm)?,
 			subject_public_key: info.subject_pki.subject_public_key.data.to_vec(),
 		};
+		// x509-parser verifies RSA and Ed25519 signatures without checking the SPKI algorithm
+		if !sig_alg.suits_key(public_key.alg) {
+			return Err(Error::SignatureAlgorithmMismatch);
+		}
 
 		let mut params = CertificateParams {
 			distinguished_name: DistinguishedName::from_name(&info.subject)?,
@@ -272,5 +275,49 @@ mod tests {
 		let csr_de = CertificateSigningRequestParams::from_der(csr.der()).unwrap();
 
 		assert_eq!(csr_de.params.basic_constraints, params.basic_constraints);
+	}
+
+	#[test]
+	fn reject_signature_algorithm_unsuited_to_key() {
+		use crate::ring_like::rand::SystemRandom;
+		use crate::ring_like::signature::{Ed25519KeyPair, KeyPair as _};
+		use crate::{key_alg, sig_alg, Error, PublicKeyData, SubjectPublicKeyInfo};
+
+		let pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
+		let key = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
+		// An Ed25519 key whose SPKI claims to be P-256, which rcgen won't produce itself
+		let spki = SubjectPublicKeyInfo {
+			alg: &key_alg::ECDSA_P256,
+			subject_public_key: key.public_key().as_ref().to_vec(),
+		};
+
+		let info = yasna::construct_der(|writer| {
+			writer.write_sequence(|writer| {
+				writer.next().write_u8(0);
+				writer.next().write_sequence(|_| {});
+				writer.next().write_der(&spki.subject_public_key_info());
+				writer
+					.next()
+					.write_tagged_implicit(yasna::Tag::context(0), |writer| {
+						writer.write_set(|_| {})
+					});
+			})
+		});
+		let signature = key.sign(&info);
+		let csr = yasna::construct_der(|writer| {
+			writer.write_sequence(|writer| {
+				writer.next().write_der(&info);
+				sig_alg::ED25519.write_alg_ident(writer.next());
+				let signature = signature.as_ref();
+				writer
+					.next()
+					.write_bitvec_bytes(signature, signature.len() * 8);
+			})
+		});
+
+		assert_eq!(
+			CertificateSigningRequestParams::from_der(&csr.into()).unwrap_err(),
+			Error::SignatureAlgorithmMismatch
+		);
 	}
 }
