@@ -124,12 +124,12 @@ fn test_webpki() {
 
 	// Now verify the certificate.
 	let sign_fn =
-		|key_pair, msg| sign_msg_ecdsa(key_pair, msg, &signature::ECDSA_P256_SHA256_ASN1_SIGNING);
+		|key_pair, msg| sign_msg_ecdsa(key_pair, msg, &signature::ECDSA_P384_SHA384_ASN1_SIGNING);
 	check_cert(
 		cert.der(),
 		&cert,
 		&key_pair,
-		webpki::ring::ECDSA_P256_SHA256,
+		webpki::ring::ECDSA_P384_SHA384,
 		sign_fn,
 	);
 }
@@ -322,13 +322,13 @@ fn test_webpki_separate_ca() {
 	let key_pair = KeyPair::generate().unwrap();
 	let ca = Issuer::new(ca_params, ca_key);
 	let cert = params.signed_by(&key_pair, &ca).unwrap();
-	let sign_fn = |cert, msg| sign_msg_ecdsa(cert, msg, &signature::ECDSA_P256_SHA256_ASN1_SIGNING);
+	let sign_fn = |cert, msg| sign_msg_ecdsa(cert, msg, &signature::ECDSA_P384_SHA384_ASN1_SIGNING);
 	check_cert_ca(
 		cert.der(),
 		&key_pair,
 		ca_cert.der(),
-		webpki::ring::ECDSA_P256_SHA256,
-		webpki::ring::ECDSA_P256_SHA256,
+		webpki::ring::ECDSA_P384_SHA384,
+		webpki::ring::ECDSA_P384_SHA384,
 		sign_fn,
 	);
 }
@@ -451,9 +451,9 @@ fn test_webpki_separate_ca_name_constraints() {
 	println!("{}", cert.serialize_pem_with_signer(&ca_cert).unwrap());
 
 	let sign_fn = |cert, msg| sign_msg_ecdsa(cert, msg,
-		&signature::ECDSA_P256_SHA256_ASN1_SIGNING);
+		&signature::ECDSA_P384_SHA384_ASN1_SIGNING);
 	check_cert_ca(&cert_der, &cert, &ca_der,
-		&webpki::ECDSA_P256_SHA256, &webpki::ECDSA_P256_SHA256, sign_fn);
+		&webpki::ECDSA_P384_SHA384, &webpki::ECDSA_P384_SHA384, sign_fn);
 }
 */
 
@@ -478,13 +478,13 @@ fn test_webpki_imported_ca() {
 	let cert_key = KeyPair::generate().unwrap();
 	let cert = params.signed_by(&cert_key, &ca).unwrap();
 
-	let sign_fn = |cert, msg| sign_msg_ecdsa(cert, msg, &signature::ECDSA_P256_SHA256_ASN1_SIGNING);
+	let sign_fn = |cert, msg| sign_msg_ecdsa(cert, msg, &signature::ECDSA_P384_SHA384_ASN1_SIGNING);
 	check_cert_ca(
 		cert.der(),
 		&cert_key,
 		ca_cert.der(),
-		webpki::ring::ECDSA_P256_SHA256,
-		webpki::ring::ECDSA_P256_SHA256,
+		webpki::ring::ECDSA_P384_SHA384,
+		webpki::ring::ECDSA_P384_SHA384,
 		sign_fn,
 	);
 }
@@ -511,13 +511,13 @@ fn test_webpki_imported_ca_with_printable_string() {
 	let cert_key = KeyPair::generate().unwrap();
 	let cert = params.signed_by(&cert_key, &ca).unwrap();
 
-	let sign_fn = |cert, msg| sign_msg_ecdsa(cert, msg, &signature::ECDSA_P256_SHA256_ASN1_SIGNING);
+	let sign_fn = |cert, msg| sign_msg_ecdsa(cert, msg, &signature::ECDSA_P384_SHA384_ASN1_SIGNING);
 	check_cert_ca(
 		cert.der(),
 		&cert_key,
 		ca_cert.der(),
-		webpki::ring::ECDSA_P256_SHA256,
-		webpki::ring::ECDSA_P256_SHA256,
+		webpki::ring::ECDSA_P384_SHA384,
+		webpki::ring::ECDSA_P384_SHA384,
 		sign_fn,
 	);
 }
@@ -586,13 +586,13 @@ fn test_certificate_from_csr() {
 	}
 
 	let sign_fn =
-		|key_pair, msg| sign_msg_ecdsa(key_pair, msg, &signature::ECDSA_P256_SHA256_ASN1_SIGNING);
+		|key_pair, msg| sign_msg_ecdsa(key_pair, msg, &signature::ECDSA_P384_SHA384_ASN1_SIGNING);
 	check_cert_ca(
 		cert.der(),
 		&cert_key,
 		ca_cert.der(),
-		webpki::ring::ECDSA_P256_SHA256,
-		webpki::ring::ECDSA_P256_SHA256,
+		webpki::ring::ECDSA_P384_SHA384,
+		webpki::ring::ECDSA_P384_SHA384,
 		sign_fn,
 	);
 }
@@ -604,12 +604,12 @@ fn test_webpki_serial_number() {
 	let cert = params.self_signed(&key_pair).unwrap();
 
 	// Now verify the certificate.
-	let sign_fn = |cert, msg| sign_msg_ecdsa(cert, msg, &signature::ECDSA_P256_SHA256_ASN1_SIGNING);
+	let sign_fn = |cert, msg| sign_msg_ecdsa(cert, msg, &signature::ECDSA_P384_SHA384_ASN1_SIGNING);
 	check_cert(
 		cert.der(),
 		&cert,
 		&key_pair,
-		webpki::ring::ECDSA_P256_SHA256,
+		webpki::ring::ECDSA_P384_SHA384,
 		sign_fn,
 	);
 }

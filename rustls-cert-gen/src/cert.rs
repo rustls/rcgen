@@ -31,7 +31,7 @@ impl CertificateBuilder {
 		params.distinguished_name = DistinguishedName::new();
 		Self {
 			params,
-			alg: KeyPairAlgorithm::EcdsaP256,
+			alg: KeyPairAlgorithm::default(),
 		}
 	}
 	/// Set signature algorithm (instead of default).
@@ -192,8 +192,8 @@ impl EndEntityBuilder {
 pub enum KeyPairAlgorithm {
 	Rsa,
 	Ed25519,
-	#[default]
 	EcdsaP256,
+	#[default]
 	EcdsaP384,
 	#[cfg(feature = "aws_lc_rs")]
 	EcdsaP521,
@@ -325,7 +325,7 @@ mod tests {
 	fn with_sig_algo_default() -> anyhow::Result<()> {
 		let end_entity = CertificateBuilder::new().end_entity();
 
-		assert_eq!(end_entity.alg, KeyPairAlgorithm::EcdsaP256);
+		assert_eq!(end_entity.alg, KeyPairAlgorithm::EcdsaP384);
 		Ok(())
 	}
 	#[test]
@@ -348,10 +348,10 @@ mod tests {
 		Ok(())
 	}
 	#[test]
-	fn serialize_end_entity_ecdsa_p384_sha384_sig() -> anyhow::Result<()> {
+	fn serialize_end_entity_ecdsa_p256_sha256_sig() -> anyhow::Result<()> {
 		let ca = CertificateBuilder::new().certificate_authority().build()?;
 		let end_entity = CertificateBuilder::new()
-			.signature_algorithm(KeyPairAlgorithm::EcdsaP384)?
+			.signature_algorithm(KeyPairAlgorithm::EcdsaP256)?
 			.end_entity()
 			.build(&ca)?
 			.serialize_pem();
