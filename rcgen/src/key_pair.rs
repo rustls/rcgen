@@ -80,15 +80,15 @@ impl fmt::Debug for KeyPair {
 
 #[cfg(feature = "crypto")]
 impl KeyPair {
-	/// Generate a new random [`PKCS_ECDSA_P256_SHA256`] key pair
+	/// Generate a new random [`PKCS_ECDSA_P384_SHA384`] key pair
 	#[cfg(feature = "crypto")]
 	pub fn generate() -> Result<Self, Error> {
-		Self::generate_for(&PKCS_ECDSA_P256_SHA256)
+		Self::generate_for(&PKCS_ECDSA_P384_SHA384)
 	}
 
 	/// Generate a new random key pair for the specified signature algorithm
 	///
-	/// If you're not sure which algorithm to use, [`PKCS_ECDSA_P256_SHA256`] is a good choice.
+	/// Use [`Self::generate`] to generate a key pair with the default algorithm.
 	/// If passed an RSA signature algorithm, it depends on the backend whether we return
 	/// a generated key or an error for key generation being unavailable.
 	/// Currently, only `aws-lc-rs` supports RSA key generation.
