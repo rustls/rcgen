@@ -53,7 +53,7 @@ struct Options {
 	/// Keypair algorithm
 	#[bpaf(
 		external(key_pair_algorithm),
-		fallback(KeyPairAlgorithm::EcdsaP256),
+		fallback(KeyPairAlgorithm::default()),
 		display_fallback,
 		group_help("Keypair Algorithm:")
 	)]
