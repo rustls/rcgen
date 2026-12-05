@@ -14,9 +14,9 @@ use yasna::{DERWriter, DERWriterSeq};
 #[cfg(any(feature = "crypto", feature = "pem"))]
 use crate::error::ExternalError;
 #[cfg(all(feature = "crypto", feature = "aws_lc_rs"))]
-use crate::ring_like::ecdsa_from_private_key_der;
-#[cfg(all(feature = "crypto", feature = "aws_lc_rs"))]
 use crate::ring_like::rsa::KeySize;
+#[cfg(all(feature = "crypto", feature = "aws_lc_rs"))]
+use crate::ring_like::{ecdsa_from_private_key_der, pqdsa_from_pkcs8};
 #[cfg(feature = "crypto")]
 use crate::ring_like::{
 	error as ring_error,
@@ -278,6 +278,24 @@ impl KeyPair {
 			} else if alg == &ECDSA_P521_SHA512 {
 				KeyPairKind::Ec(ecdsa_from_pkcs8(
 					&signature::ECDSA_P521_SHA512_ASN1_SIGNING,
+					&serialized_der,
+					rng,
+				)?)
+			} else if alg == &ML_DSA_44 {
+				KeyPairKind::Pq(pqdsa_from_pkcs8(
+					&signature::ML_DSA_44_SIGNING,
+					&serialized_der,
+					rng,
+				)?)
+			} else if alg == &ML_DSA_65 {
+				KeyPairKind::Pq(pqdsa_from_pkcs8(
+					&signature::ML_DSA_65_SIGNING,
+					&serialized_der,
+					rng,
+				)?)
+			} else if alg == &ML_DSA_87 {
+				KeyPairKind::Pq(pqdsa_from_pkcs8(
+					&signature::ML_DSA_87_SIGNING,
 					&serialized_der,
 					rng,
 				)?)
@@ -787,5 +805,19 @@ mod test {
 
 		let key_pair = KeyPair::try_from(der).unwrap();
 		assert_eq!(key_pair.algorithm(), &ECDSA_P256_SHA256);
+	}
+
+	#[cfg(all(feature = "crypto", feature = "aws_lc_rs"))]
+	#[test]
+	fn test_pqdsa_keypair_roundtrip() {
+		let raw_keypair =
+			aws_lc_rs::signature::PqdsaKeyPair::generate(&aws_lc_rs::signature::ML_DSA_44_SIGNING)
+				.unwrap();
+		let keypair = KeyPair::from_pkcs8_der_and_sign_algo(
+			&PrivatePkcs8KeyDer::from(raw_keypair.to_pkcs8v1().unwrap().as_ref().to_vec()),
+			&ML_DSA_44,
+		)
+		.unwrap();
+		assert_eq!(raw_keypair.public_key().as_ref(), keypair.der_bytes());
 	}
 }

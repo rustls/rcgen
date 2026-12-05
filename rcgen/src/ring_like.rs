@@ -46,5 +46,14 @@ pub(crate) fn rsa_key_pair_public_modulus_len(kp: &signature::RsaKeyPair) -> usi
 	}
 }
 
+#[cfg(all(feature = "crypto", feature = "aws_lc_rs"))]
+pub(crate) fn pqdsa_from_pkcs8(
+	alg: &'static signature::PqdsaSigningAlgorithm,
+	pkcs8: &[u8],
+	_rng: &dyn rand::SecureRandom,
+) -> Result<signature::PqdsaKeyPair, Error> {
+	signature::PqdsaKeyPair::from_pkcs8(alg, pkcs8)._err()
+}
+
 #[cfg(all(feature = "crypto", not(any(feature = "ring", feature = "aws_lc_rs"))))]
 compile_error!("At least one of the 'ring' or 'aws_lc_rs' features must be activated when the 'crypto' feature is enabled");
