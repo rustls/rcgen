@@ -11,7 +11,7 @@ rust-version.workspace = true
 keywords.workspace = true
 
 [features]
-default = ["crypto", "pem", "ring"]
+default = ["aws_lc_rs", "pem"]
 aws_lc_rs = ["crypto", "dep:aws-lc-rs", "aws-lc-rs/aws-lc-sys", "x509-parser?/verify-aws"]
 aws_lc_rs_unstable = ["aws_lc_rs"] # For backwards compatibility only
 fips = ["crypto", "dep:aws-lc-rs", "aws-lc-rs/fips"]

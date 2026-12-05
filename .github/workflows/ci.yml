@@ -46,7 +46,7 @@ jobs:
                   components: clippy
             - uses: Swatinem/rust-cache@v2
             # `fips` and `aws_lc_rs_unstable` cannot be used together, so avoid `--all-features`
-            - run: cargo clippy --features ring,pem,x509-parser --all-targets
+            - run: cargo clippy --no-default-features --features ring,pem,x509-parser --all-targets
             # rustls-cert-gen require either aws_lc_rs or ring feature
             - run: cargo clippy -p rcgen --no-default-features --all-targets
             - run: cargo clippy --no-default-features --features ring --all-targets
@@ -71,7 +71,7 @@ jobs:
               with:
                   toolchain: ${{ matrix.toolchain }}
             - name: cargo doc (ring)
-              run: cargo doc --features ring,pem,x509-parser --document-private-items
+              run: cargo doc --no-default-features --features ring,pem,x509-parser --document-private-items
               env:
                   RUSTDOCFLAGS: ${{ matrix.toolchain == 'nightly' && '-Dwarnings --cfg=rcgen_docsrs' || '-Dwarnings' }}
             - name: cargo doc (aws_lc_rs_unstable)
@@ -99,7 +99,7 @@ jobs:
             - run: cargo install --locked cargo-check-external-types
             - name: run cargo-check-external-types for rcgen/
               working-directory: rcgen/
-              run: cargo check-external-types --features ring,pem,x509-parser
+              run: cargo check-external-types --no-default-features --features ring,pem,x509-parser
             - name: run cargo-check-external-types for rcgen/
               working-directory: rcgen/
               run: cargo check-external-types --features aws_lc_rs_unstable,pem,x509-parser
@@ -126,7 +126,7 @@ jobs:
             - uses: dtolnay/rust-toolchain@master
               with:
                   toolchain: 1.88.0
-            - run: cargo check --locked --lib --features ring,pem,x509-parser
+            - run: cargo check --locked --lib --no-default-features --features ring,pem,x509-parser
             - run: cargo check --locked --lib --features aws_lc_rs_unstable
             - run: cargo check --locked --lib --features fips
 
@@ -155,8 +155,8 @@ jobs:
               run: cargo test
             - name: Run the tests with x509-parser enabled
               run: cargo test --features x509-parser
-            - name: Run the tests with aws_lc_rs backend enabled
-              run: cargo test --no-default-features --features aws_lc_rs,pem
+            - name: Run the tests with the ring backend
+              run: cargo test --no-default-features --features ring,pem,x509-parser
               # rustls-cert-gen require either aws_lc_rs or ring feature
             - name: Run the tests with no features enabled
               run: cargo test -p rcgen --no-default-features
@@ -189,8 +189,8 @@ jobs:
               run: cargo test
             - name: Run the tests with x509-parser enabled
               run: cargo test --features x509-parser
-            - name: Run the tests with aws_lc_rs backend enabled
-              run: cargo test --no-default-features --features aws_lc_rs,pem
+            - name: Run the tests with the ring backend
+              run: cargo test --no-default-features --features ring,pem,x509-parser
 
     # Build rustls-cert-gen as a standalone package, see this PR for why it's needed:
     # https://github.com/rustls/rcgen/pull/206#pullrequestreview-1816197358
@@ -223,7 +223,7 @@ jobs:
             - name: Install cargo-llvm-cov
               uses: taiki-e/install-action@cargo-llvm-cov
             - name: Measure coverage
-              run: cargo llvm-cov --features ring,pem,x509-parser --lcov --output-path ./lcov.info
+              run: cargo llvm-cov --features x509-parser --lcov --output-path ./lcov.info
             - name: Report to codecov.io
               uses: codecov/codecov-action@v7
               with:

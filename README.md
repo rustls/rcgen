@@ -6,6 +6,9 @@
 
 Simple Rust library to generate X.509 certificates.
 
+rcgen uses aws-lc-rs by default. To use ring, disable the default features
+and enable `ring`. Enable `pem` as well for PEM encoding and decoding.
+
 ```Rust
 use rcgen::{generate_simple_self_signed, CertifiedKey, serialize_private_key_pem};
 // Generate a certificate that's valid for "localhost" and "hello.world.example"
