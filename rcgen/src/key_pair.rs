@@ -184,26 +184,21 @@ impl KeyPair {
 		self.alg
 	}
 
-	/// Parses the key pair from the ASCII PEM format
+	/// Parses a PEM-encoded private key and determines its signature algorithm.
 	///
-	/// If `aws_lc_rs` feature is used, then the key must be a DER-encoded plaintext private key; as specified in PKCS #8/RFC 5958, SEC1/RFC 5915, or PKCS#1/RFC 3447;
-	/// Appears as "PRIVATE KEY", "RSA PRIVATE KEY", or "EC PRIVATE KEY" in PEM files.
-	///
-	/// Otherwise if the `ring` feature is used, then the key must be a DER-encoded plaintext private key; as specified in PKCS #8/RFC 5958;
-	/// Appears as "PRIVATE KEY" in PEM files.
+	/// Both backends accept PKCS#8 "PRIVATE KEY" blocks. The `aws_lc_rs` backend
+	/// recognizes ML-DSA keys in that format and also accepts PKCS#1 "RSA PRIVATE KEY"
+	/// and SEC1 "EC PRIVATE KEY" blocks.
 	#[cfg(all(feature = "pem", feature = "crypto"))]
 	pub fn from_pem(pem_str: &str) -> Result<Self, Error> {
 		let private_key = pem::parse(pem_str)._err()?;
 		Self::try_from(private_key.contents())
 	}
 
-	/// Obtains the key pair from a DER formatted key
-	/// using the specified [`SignatureAlgorithm`]
+	/// Obtains a key pair from a PKCS#8 PEM block using the specified [`SignatureAlgorithm`].
 	///
-	/// The key must be a DER-encoded plaintext private key; as specified in PKCS #8/RFC 5958;
-	///
-	/// Appears as "PRIVATE KEY" in PEM files
-	/// Same as [from_pkcs8_pem_and_sign_algo](Self::from_pkcs8_pem_and_sign_algo).
+	/// The PEM block is labeled "PRIVATE KEY". Its contents are parsed by
+	/// [`Self::from_pkcs8_der_and_sign_algo`].
 	#[cfg(all(feature = "pem", feature = "crypto"))]
 	pub fn from_pkcs8_pem_and_sign_algo(
 		pem_str: &str,
@@ -215,6 +210,8 @@ impl KeyPair {
 	}
 
 	/// Obtains the key pair from a DER formatted key using the specified [`SignatureAlgorithm`]
+	///
+	/// The `aws_lc_rs` backend accepts ML-DSA-44, ML-DSA-65, and ML-DSA-87 keys.
 	///
 	/// If you have a [`PrivatePkcs8KeyDer`], you can usually rely on the [`TryFrom`] implementation
 	/// to obtain a [`KeyPair`] -- it will determine the correct [`SignatureAlgorithm`] for you.
@@ -234,51 +231,53 @@ impl KeyPair {
 		alg: &'static SignatureAlgorithm,
 	) -> Result<Self, Error> {
 		let rng = &SystemRandom::new();
-		let serialized_der = pkcs8.secret_pkcs8_der().to_vec();
+		let serialized_der = pkcs8.secret_pkcs8_der();
 
 		let kind = if alg == &PKCS_ED25519 {
-			KeyPairKind::Ed(Ed25519KeyPair::from_pkcs8_maybe_unchecked(&serialized_der)._err()?)
+			KeyPairKind::Ed(Ed25519KeyPair::from_pkcs8_maybe_unchecked(serialized_der)._err()?)
 		} else if alg == &PKCS_ECDSA_P256_SHA256 {
 			KeyPairKind::Ec(ecdsa_from_pkcs8(
 				&signature::ECDSA_P256_SHA256_ASN1_SIGNING,
-				&serialized_der,
+				serialized_der,
 				rng,
 			)?)
 		} else if alg == &PKCS_ECDSA_P384_SHA384 {
 			KeyPairKind::Ec(ecdsa_from_pkcs8(
 				&signature::ECDSA_P384_SHA384_ASN1_SIGNING,
-				&serialized_der,
+				serialized_der,
 				rng,
 			)?)
 		} else if alg == &PKCS_RSA_SHA256 {
-			let rsakp = RsaKeyPair::from_pkcs8(&serialized_der)._err()?;
+			let rsakp = RsaKeyPair::from_pkcs8(serialized_der)._err()?;
 			KeyPairKind::Rsa(rsakp, &signature::RSA_PKCS1_SHA256)
 		} else if alg == &PKCS_RSA_SHA384 {
-			let rsakp = RsaKeyPair::from_pkcs8(&serialized_der)._err()?;
+			let rsakp = RsaKeyPair::from_pkcs8(serialized_der)._err()?;
 			KeyPairKind::Rsa(rsakp, &signature::RSA_PKCS1_SHA384)
 		} else if alg == &PKCS_RSA_SHA512 {
-			let rsakp = RsaKeyPair::from_pkcs8(&serialized_der)._err()?;
+			let rsakp = RsaKeyPair::from_pkcs8(serialized_der)._err()?;
 			KeyPairKind::Rsa(rsakp, &signature::RSA_PKCS1_SHA512)
 		} else {
 			#[cfg(feature = "aws_lc_rs")]
 			if alg == &PKCS_ECDSA_P521_SHA256 {
 				KeyPairKind::Ec(ecdsa_from_pkcs8(
 					&signature::ECDSA_P521_SHA256_ASN1_SIGNING,
-					&serialized_der,
+					serialized_der,
 					rng,
 				)?)
 			} else if alg == &PKCS_ECDSA_P521_SHA384 {
 				KeyPairKind::Ec(ecdsa_from_pkcs8(
 					&signature::ECDSA_P521_SHA384_ASN1_SIGNING,
-					&serialized_der,
+					serialized_der,
 					rng,
 				)?)
 			} else if alg == &PKCS_ECDSA_P521_SHA512 {
 				KeyPairKind::Ec(ecdsa_from_pkcs8(
 					&signature::ECDSA_P521_SHA512_ASN1_SIGNING,
-					&serialized_der,
+					serialized_der,
 					rng,
 				)?)
+			} else if let SignAlgo::PqDsa(sign_alg) = alg.sign_alg {
+				KeyPairKind::Pq(PqdsaKeyPair::from_pkcs8(sign_alg, serialized_der)._err()?)
 			} else {
 				panic!("Unknown SignatureAlgorithm specified!");
 			}
@@ -290,20 +289,16 @@ impl KeyPair {
 		Ok(KeyPair {
 			kind,
 			alg,
-			serialized_der,
+			serialized_der: serialized_der.to_vec(),
 		})
 	}
 
 	/// Obtains the key pair from a PEM formatted key
 	/// using the specified [`SignatureAlgorithm`]
 	///
-	/// If `aws_lc_rs` feature is used, then the key must be a DER-encoded plaintext private key; as specified in PKCS #8/RFC 5958, SEC1/RFC 5915, or PKCS#1/RFC 3447;
-	/// Appears as "PRIVATE KEY", "RSA PRIVATE KEY", or "EC PRIVATE KEY" in PEM files.
-	///
-	/// Otherwise if the `ring` feature is used, then the key must be a DER-encoded plaintext private key; as specified in PKCS #8/RFC 5958;
-	/// Appears as "PRIVATE KEY" in PEM files.
-	///
-	/// Same as [from_pem_and_sign_algo](Self::from_pem_and_sign_algo).
+	/// Both backends accept PKCS#8 "PRIVATE KEY" blocks. The `aws_lc_rs` backend
+	/// supports ML-DSA keys in that format. It also accepts "RSA PRIVATE KEY" and
+	/// "EC PRIVATE KEY" blocks. See [`Self::from_der_and_sign_algo`].
 	#[cfg(all(feature = "pem", feature = "crypto"))]
 	pub fn from_pem_and_sign_algo(
 		pem_str: &str,
@@ -320,8 +315,8 @@ impl KeyPair {
 	/// Obtains the key pair from a DER formatted key
 	/// using the specified [`SignatureAlgorithm`]
 	///
-	/// Note that using the `ring` feature, this function only support [`PrivateKeyDer::Pkcs8`] variant.
-	/// Consider using the `aws_lc_rs` features to support [`PrivateKeyDer`] fully.
+	/// Both backends accept [`PrivateKeyDer::Pkcs8`]. The `aws_lc_rs` backend supports
+	/// ML-DSA keys in that format. It also accepts PKCS#1 RSA keys and SEC1 EC keys.
 	///
 	/// If you have a [`PrivateKeyDer`], you can usually rely on the [`TryFrom`] implementation
 	/// to obtain a [`KeyPair`] -- it will determine the correct [`SignatureAlgorithm`] for you.
@@ -347,6 +342,13 @@ impl KeyPair {
 		}
 		#[cfg(feature = "aws_lc_rs")]
 		{
+			if matches!(alg.sign_alg, SignAlgo::PqDsa(_)) {
+				return match key {
+					PrivateKeyDer::Pkcs8(key) => Self::from_pkcs8_der_and_sign_algo(key, alg),
+					_ => Err(Error::CouldNotParseKeyPair),
+				};
+			}
+
 			let is_pkcs8 = matches!(key, PrivateKeyDer::Pkcs8(_));
 
 			let rsa_key_pair_from = if is_pkcs8 {
@@ -560,7 +562,7 @@ impl TryFrom<&PrivateKeyDer<'_>> for KeyPair {
 		let (kind, alg) = {
 			let is_pkcs8 = matches!(key, PrivateKeyDer::Pkcs8(_));
 
-			let key = key.secret_der();
+			let der = key.secret_der();
 
 			let rsa_key_pair_from = if is_pkcs8 {
 				RsaKeyPair::from_pkcs8
@@ -568,25 +570,30 @@ impl TryFrom<&PrivateKeyDer<'_>> for KeyPair {
 				RsaKeyPair::from_der
 			};
 
-			let (kind, alg) = if let Ok(edkp) = Ed25519KeyPair::from_pkcs8_maybe_unchecked(key) {
+			let (kind, alg) = if let Ok(edkp) = Ed25519KeyPair::from_pkcs8_maybe_unchecked(der) {
 				(KeyPairKind::Ed(edkp), &PKCS_ED25519)
 			} else if let Ok(eckp) =
-				ecdsa_from_private_key_der(&signature::ECDSA_P256_SHA256_ASN1_SIGNING, key)
+				ecdsa_from_private_key_der(&signature::ECDSA_P256_SHA256_ASN1_SIGNING, der)
 			{
 				(KeyPairKind::Ec(eckp), &PKCS_ECDSA_P256_SHA256)
 			} else if let Ok(eckp) =
-				ecdsa_from_private_key_der(&signature::ECDSA_P384_SHA384_ASN1_SIGNING, key)
+				ecdsa_from_private_key_der(&signature::ECDSA_P384_SHA384_ASN1_SIGNING, der)
 			{
 				(KeyPairKind::Ec(eckp), &PKCS_ECDSA_P384_SHA384)
 			} else if let Ok(eckp) =
-				ecdsa_from_private_key_der(&signature::ECDSA_P521_SHA512_ASN1_SIGNING, key)
+				ecdsa_from_private_key_der(&signature::ECDSA_P521_SHA512_ASN1_SIGNING, der)
 			{
 				(KeyPairKind::Ec(eckp), &PKCS_ECDSA_P521_SHA512)
-			} else if let Ok(rsakp) = rsa_key_pair_from(key) {
+			} else if let Ok(rsakp) = rsa_key_pair_from(der) {
 				(
 					KeyPairKind::Rsa(rsakp, &signature::RSA_PKCS1_SHA256),
 					&PKCS_RSA_SHA256,
 				)
+			} else if let PrivateKeyDer::Pkcs8(pkcs8) = key {
+				return [&PKCS_ML_DSA_44, &PKCS_ML_DSA_65, &PKCS_ML_DSA_87]
+					.into_iter()
+					.find_map(|alg| Self::from_pkcs8_der_and_sign_algo(pkcs8, alg).ok())
+					.ok_or(Error::CouldNotParseKeyPair);
 			} else {
 				return Err(Error::CouldNotParseKeyPair);
 			};
@@ -780,6 +787,11 @@ pub(crate) fn serialize_public_key_der(key: &(impl PublicKeyData + ?Sized), writ
 
 #[cfg(all(test, feature = "crypto"))]
 mod test {
+	#[cfg(feature = "aws_lc_rs")]
+	use aws_lc_rs::signature::{
+		UnparsedPublicKey, ML_DSA_44_SIGNING, ML_DSA_65_SIGNING, ML_DSA_87_SIGNING,
+	};
+
 	use super::*;
 	use crate::ring_like::rand::SystemRandom;
 	use crate::ring_like::signature::{EcdsaKeyPair, ECDSA_P256_SHA256_FIXED_SIGNING};
@@ -816,5 +828,98 @@ mod test {
 
 		let key_pair = KeyPair::try_from(der).unwrap();
 		assert_eq!(key_pair.algorithm(), &PKCS_ECDSA_P256_SHA256);
+	}
+
+	#[cfg(feature = "aws_lc_rs")]
+	#[test]
+	fn test_pqdsa_keypair_roundtrip() {
+		let algorithms = [
+			(&PKCS_ML_DSA_44, &ML_DSA_44_SIGNING, &signature::ML_DSA_44),
+			(&PKCS_ML_DSA_65, &ML_DSA_65_SIGNING, &signature::ML_DSA_65),
+			(&PKCS_ML_DSA_87, &ML_DSA_87_SIGNING, &signature::ML_DSA_87),
+		];
+		for (alg, signing_alg, verification_alg) in algorithms {
+			let original = PqdsaKeyPair::generate(signing_alg).unwrap();
+			let der = original.to_pkcs8v1().unwrap();
+			let pkcs8 = PrivatePkcs8KeyDer::from(der.as_ref());
+			let public_key = original.public_key().as_ref();
+			for imported in [
+				KeyPair::from_pkcs8_der_and_sign_algo(&pkcs8, alg).unwrap(),
+				KeyPair::try_from(&pkcs8).unwrap(),
+			] {
+				assert_eq!(imported.algorithm(), alg);
+				assert_eq!(imported.public_key_raw(), public_key);
+				assert_eq!(imported.serialized_der(), der.as_ref());
+
+				let message = b"PKCS#8 round trip";
+				let sig = imported.sign(message).unwrap();
+				UnparsedPublicKey::new(verification_alg, public_key)
+					.verify(message, &sig)
+					.unwrap();
+			}
+
+			for (other, ..) in algorithms {
+				if other != alg {
+					assert!(
+						KeyPair::from_pkcs8_der_and_sign_algo(&pkcs8, other).is_err(),
+						"{alg:?} key accepted as {other:?}"
+					);
+				}
+			}
+		}
+	}
+
+	#[cfg(feature = "aws_lc_rs")]
+	#[test]
+	fn ml_dsa_from_der_and_sign_algo() {
+		for alg in [&PKCS_ML_DSA_44, &PKCS_ML_DSA_65, &PKCS_ML_DSA_87] {
+			let original = KeyPair::generate_for(alg).unwrap();
+			let der = PrivateKeyDer::try_from(original.serialized_der()).unwrap();
+			let imported = KeyPair::from_der_and_sign_algo(&der, alg).unwrap();
+			assert_eq!(
+				imported.subject_public_key_info(),
+				original.subject_public_key_info()
+			);
+		}
+	}
+
+	#[cfg(all(feature = "aws_lc_rs", feature = "pem"))]
+	#[test]
+	fn ml_dsa_from_pem() {
+		for alg in [&PKCS_ML_DSA_44, &PKCS_ML_DSA_65, &PKCS_ML_DSA_87] {
+			let original = KeyPair::generate_for(alg).unwrap();
+			let pem = original.serialize_pem();
+			for imported in [
+				KeyPair::from_pem(&pem).unwrap(),
+				KeyPair::from_pem_and_sign_algo(&pem, alg).unwrap(),
+				KeyPair::from_pkcs8_pem_and_sign_algo(&pem, alg).unwrap(),
+			] {
+				assert_eq!(
+					imported.subject_public_key_info(),
+					original.subject_public_key_info()
+				);
+			}
+		}
+	}
+
+	#[cfg(feature = "aws_lc_rs")]
+	#[test]
+	fn ml_dsa_import_rejects_incompatible_keys() {
+		let der = PrivateKeyDer::from(KeyPair::generate_for(&PKCS_ML_DSA_44).unwrap());
+		assert!(KeyPair::from_der_and_sign_algo(&der, &PKCS_ML_DSA_65).is_err());
+
+		for key in [
+			PrivateKeyDer::Pkcs1(der.secret_der().into()),
+			PrivateKeyDer::Sec1(der.secret_der().into()),
+		] {
+			assert!(matches!(
+				KeyPair::try_from(&key),
+				Err(Error::CouldNotParseKeyPair)
+			));
+			assert!(matches!(
+				KeyPair::from_der_and_sign_algo(&key, &PKCS_ML_DSA_44),
+				Err(Error::CouldNotParseKeyPair)
+			));
+		}
 	}
 }
