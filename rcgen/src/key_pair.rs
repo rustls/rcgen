@@ -235,53 +235,53 @@ impl KeyPair {
 		alg: &'static SignatureAlgorithm,
 	) -> Result<Self, Error> {
 		let rng = &SystemRandom::new();
-		let serialized_der = pkcs8.secret_pkcs8_der().to_vec();
+		let serialized_der = pkcs8.secret_pkcs8_der();
 
 		let kind = if alg == &ED25519 {
-			KeyPairKind::Ed(Ed25519KeyPair::from_pkcs8_maybe_unchecked(&serialized_der)._err()?)
+			KeyPairKind::Ed(Ed25519KeyPair::from_pkcs8_maybe_unchecked(serialized_der)._err()?)
 		} else if alg == &ECDSA_P256_SHA256 {
 			KeyPairKind::Ec(ecdsa_from_pkcs8(
 				&signature::ECDSA_P256_SHA256_ASN1_SIGNING,
-				&serialized_der,
+				serialized_der,
 				rng,
 			)?)
 		} else if alg == &ECDSA_P384_SHA384 {
 			KeyPairKind::Ec(ecdsa_from_pkcs8(
 				&signature::ECDSA_P384_SHA384_ASN1_SIGNING,
-				&serialized_der,
+				serialized_der,
 				rng,
 			)?)
 		} else if alg == &RSA_PKCS1_SHA256 {
-			let rsakp = RsaKeyPair::from_pkcs8(&serialized_der)._err()?;
+			let rsakp = RsaKeyPair::from_pkcs8(serialized_der)._err()?;
 			KeyPairKind::Rsa(rsakp, &signature::RSA_PKCS1_SHA256)
 		} else if alg == &RSA_PKCS1_SHA384 {
-			let rsakp = RsaKeyPair::from_pkcs8(&serialized_der)._err()?;
+			let rsakp = RsaKeyPair::from_pkcs8(serialized_der)._err()?;
 			KeyPairKind::Rsa(rsakp, &signature::RSA_PKCS1_SHA384)
 		} else if alg == &RSA_PKCS1_SHA512 {
-			let rsakp = RsaKeyPair::from_pkcs8(&serialized_der)._err()?;
+			let rsakp = RsaKeyPair::from_pkcs8(serialized_der)._err()?;
 			KeyPairKind::Rsa(rsakp, &signature::RSA_PKCS1_SHA512)
 		} else {
 			#[cfg(feature = "aws_lc_rs")]
 			if alg == &ECDSA_P521_SHA256 {
 				KeyPairKind::Ec(ecdsa_from_pkcs8(
 					&signature::ECDSA_P521_SHA256_ASN1_SIGNING,
-					&serialized_der,
+					serialized_der,
 					rng,
 				)?)
 			} else if alg == &ECDSA_P521_SHA384 {
 				KeyPairKind::Ec(ecdsa_from_pkcs8(
 					&signature::ECDSA_P521_SHA384_ASN1_SIGNING,
-					&serialized_der,
+					serialized_der,
 					rng,
 				)?)
 			} else if alg == &ECDSA_P521_SHA512 {
 				KeyPairKind::Ec(ecdsa_from_pkcs8(
 					&signature::ECDSA_P521_SHA512_ASN1_SIGNING,
-					&serialized_der,
+					serialized_der,
 					rng,
 				)?)
 			} else if let SignAlgo::PqDsa(sign_alg) = alg.sign_alg {
-				KeyPairKind::Pq(PqdsaKeyPair::from_pkcs8(sign_alg, &serialized_der)._err()?)
+				KeyPairKind::Pq(PqdsaKeyPair::from_pkcs8(sign_alg, serialized_der)._err()?)
 			} else {
 				panic!("Unknown SignatureAlgorithm specified!");
 			}
