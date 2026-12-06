@@ -539,7 +539,7 @@ impl TryFrom<&PrivateKeyDer<'_>> for KeyPair {
 		let (kind, alg) = {
 			let is_pkcs8 = matches!(key, PrivateKeyDer::Pkcs8(_));
 
-			let key = key.secret_der();
+			let der = key.secret_der();
 
 			let rsa_key_pair_from = if is_pkcs8 {
 				RsaKeyPair::from_pkcs8
@@ -547,21 +547,21 @@ impl TryFrom<&PrivateKeyDer<'_>> for KeyPair {
 				RsaKeyPair::from_der
 			};
 
-			let (kind, alg) = if let Ok(edkp) = Ed25519KeyPair::from_pkcs8_maybe_unchecked(key) {
+			let (kind, alg) = if let Ok(edkp) = Ed25519KeyPair::from_pkcs8_maybe_unchecked(der) {
 				(KeyPairKind::Ed(edkp), &ED25519)
 			} else if let Ok(eckp) =
-				ecdsa_from_private_key_der(&signature::ECDSA_P256_SHA256_ASN1_SIGNING, key)
+				ecdsa_from_private_key_der(&signature::ECDSA_P256_SHA256_ASN1_SIGNING, der)
 			{
 				(KeyPairKind::Ec(eckp), &ECDSA_P256_SHA256)
 			} else if let Ok(eckp) =
-				ecdsa_from_private_key_der(&signature::ECDSA_P384_SHA384_ASN1_SIGNING, key)
+				ecdsa_from_private_key_der(&signature::ECDSA_P384_SHA384_ASN1_SIGNING, der)
 			{
 				(KeyPairKind::Ec(eckp), &ECDSA_P384_SHA384)
 			} else if let Ok(eckp) =
-				ecdsa_from_private_key_der(&signature::ECDSA_P521_SHA512_ASN1_SIGNING, key)
+				ecdsa_from_private_key_der(&signature::ECDSA_P521_SHA512_ASN1_SIGNING, der)
 			{
 				(KeyPairKind::Ec(eckp), &ECDSA_P521_SHA512)
-			} else if let Ok(rsakp) = rsa_key_pair_from(key) {
+			} else if let Ok(rsakp) = rsa_key_pair_from(der) {
 				(
 					KeyPairKind::Rsa(rsakp, &signature::RSA_PKCS1_SHA256),
 					&RSA_PKCS1_SHA256,
