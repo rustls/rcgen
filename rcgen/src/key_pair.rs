@@ -186,13 +186,11 @@ impl KeyPair {
 		self.alg
 	}
 
-	/// Parses the key pair from the ASCII PEM format
+	/// Parses a PEM-encoded private key and determines its signature algorithm.
 	///
-	/// If `aws_lc_rs` feature is used, then the key must be a DER-encoded plaintext private key; as specified in PKCS #8/RFC 5958, SEC1/RFC 5915, or PKCS#1/RFC 3447;
-	/// Appears as "PRIVATE KEY", "RSA PRIVATE KEY", or "EC PRIVATE KEY" in PEM files.
-	///
-	/// Otherwise if the `ring` feature is used, then the key must be a DER-encoded plaintext private key; as specified in PKCS #8/RFC 5958;
-	/// Appears as "PRIVATE KEY" in PEM files.
+	/// Both backends accept PKCS#8 "PRIVATE KEY" blocks. The `aws_lc_rs` backend
+	/// recognizes ML-DSA keys in that format and also accepts PKCS#1 "RSA PRIVATE KEY"
+	/// and SEC1 "EC PRIVATE KEY" blocks.
 	#[cfg(all(feature = "pem", feature = "crypto"))]
 	pub fn from_pem(pem_str: &str) -> Result<Self, Error> {
 		let private_key = pem::parse(pem_str)._err()?;
@@ -566,6 +564,11 @@ impl TryFrom<&PrivateKeyDer<'_>> for KeyPair {
 					KeyPairKind::Rsa(rsakp, &signature::RSA_PKCS1_SHA256),
 					&RSA_PKCS1_SHA256,
 				)
+			} else if let PrivateKeyDer::Pkcs8(pkcs8) = key {
+				return [&ML_DSA_44, &ML_DSA_65, &ML_DSA_87]
+					.into_iter()
+					.find_map(|alg| Self::from_pkcs8_der_and_sign_algo(pkcs8, alg).ok())
+					.ok_or(Error::CouldNotParseKeyPair);
 			} else {
 				return Err(Error::CouldNotParseKeyPair);
 			};
@@ -810,16 +813,20 @@ mod test {
 			let original = PqdsaKeyPair::generate(signing_alg).unwrap();
 			let der = original.to_pkcs8v1().unwrap();
 			let pkcs8 = PrivatePkcs8KeyDer::from(der.as_ref());
-			let imported = KeyPair::from_pkcs8_der_and_sign_algo(&pkcs8, alg).unwrap();
 			let public_key = original.public_key().as_ref();
-			assert_eq!(imported.algorithm(), alg);
-			assert_eq!(imported.public_key_raw(), public_key);
+			for imported in [
+				KeyPair::from_pkcs8_der_and_sign_algo(&pkcs8, alg).unwrap(),
+				KeyPair::try_from(&pkcs8).unwrap(),
+			] {
+				assert_eq!(imported.algorithm(), alg);
+				assert_eq!(imported.public_key_raw(), public_key);
 
-			let message = b"PKCS#8 round trip";
-			let sig = imported.sign(message).unwrap();
-			UnparsedPublicKey::new(verification_alg, public_key)
-				.verify(message, &sig)
-				.unwrap();
+				let message = b"PKCS#8 round trip";
+				let sig = imported.sign(message).unwrap();
+				UnparsedPublicKey::new(verification_alg, public_key)
+					.verify(message, &sig)
+					.unwrap();
+			}
 
 			for (other, ..) in algorithms {
 				if other != alg {
@@ -847,11 +854,12 @@ mod test {
 
 	#[cfg(all(feature = "aws_lc_rs", feature = "pem"))]
 	#[test]
-	fn ml_dsa_from_pem_and_sign_algo() {
+	fn ml_dsa_from_pem() {
 		for alg in [&ML_DSA_44, &ML_DSA_65, &ML_DSA_87] {
 			let (original, der) = KeyPair::generate_for(alg).unwrap();
 			let pem = serialize_private_key_pem(&der).unwrap();
 			for imported in [
+				KeyPair::from_pem(&pem).unwrap(),
 				KeyPair::from_pem_and_sign_algo(&pem, alg).unwrap(),
 				KeyPair::from_pkcs8_pem_and_sign_algo(&pem, alg).unwrap(),
 			] {
@@ -873,6 +881,10 @@ mod test {
 			PrivateKeyDer::Pkcs1(der.secret_der().into()),
 			PrivateKeyDer::Sec1(der.secret_der().into()),
 		] {
+			assert!(matches!(
+				KeyPair::try_from(&key),
+				Err(Error::CouldNotParseKeyPair)
+			));
 			assert!(matches!(
 				KeyPair::from_der_and_sign_algo(&key, &ML_DSA_44),
 				Err(Error::CouldNotParseKeyPair)
