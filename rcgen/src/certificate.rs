@@ -521,12 +521,10 @@ mod tests {
 	#[cfg(feature = "x509-parser")]
 	use std::net::Ipv4Addr;
 
-	#[cfg(feature = "x509-parser")]
-	use pki_types::pem::PemObject;
-	#[cfg(feature = "crypto")]
+	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	use x509_parser::oid_registry::OID_X509_EXT_BASIC_CONSTRAINTS;
 
-	#[cfg(feature = "pem")]
+	#[cfg(any(feature = "pem", feature = "x509-parser"))]
 	use super::*;
 	#[cfg(feature = "x509-parser")]
 	use crate::DnValue;
@@ -659,7 +657,7 @@ mod tests {
 			)));
 	}
 
-	#[cfg(feature = "crypto")]
+	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	#[test]
 	fn test_with_key_usages() {
 		let params = CertificateParams {
@@ -704,7 +702,7 @@ mod tests {
 		assert!(found);
 	}
 
-	#[cfg(feature = "crypto")]
+	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	#[test]
 	fn test_explicit_no_ca() {
 		let params = CertificateParams {
@@ -738,7 +736,7 @@ mod tests {
 		assert!(found);
 	}
 
-	#[cfg(feature = "crypto")]
+	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	#[test]
 	fn test_end_entity_subject_key_identifier() {
 		// RFC 5280 §4.2.1.2 describes the SKI as a SHOULD for end entity
@@ -760,7 +758,7 @@ mod tests {
 		assert_eq!(ski, params.key_identifier(&key_pair));
 	}
 
-	#[cfg(feature = "crypto")]
+	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	#[test]
 	fn test_with_key_usages_only() {
 		// The KeyUsage extension must be present even when it is the only
@@ -780,7 +778,7 @@ mod tests {
 		assert!(cert.key_usage().unwrap().is_some());
 	}
 
-	#[cfg(feature = "crypto")]
+	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	#[test]
 	fn test_with_crl_distribution_points_only() {
 		// The CRL distribution points extension must be present even when it
@@ -803,7 +801,7 @@ mod tests {
 		)));
 	}
 
-	#[cfg(feature = "crypto")]
+	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	#[test]
 	fn test_with_key_usages_decipheronly_only() {
 		let params = CertificateParams {
@@ -841,7 +839,7 @@ mod tests {
 		assert!(found);
 	}
 
-	#[cfg(feature = "crypto")]
+	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	#[test]
 	fn test_with_extended_key_usages_any() {
 		let params = CertificateParams {
@@ -862,7 +860,7 @@ mod tests {
 		assert!(extension.value.any);
 	}
 
-	#[cfg(feature = "crypto")]
+	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	#[test]
 	fn test_with_extended_key_usages_other() {
 		use x509_parser::der_parser::asn1_rs::Oid;
@@ -892,7 +890,7 @@ mod tests {
 		assert_eq!(extension.value.other, expected_oids);
 	}
 
-	#[cfg(feature = "pem")]
+	#[cfg(all(feature = "crypto", feature = "pem"))]
 	mod test_pem_serialization {
 		use super::*;
 
@@ -913,7 +911,7 @@ mod tests {
 		}
 	}
 
-	#[cfg(feature = "x509-parser")]
+	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	#[test]
 	fn parse_other_name_alt_name() {
 		// Create and serialize a certificate with an alternative name containing an "OtherName".
@@ -938,7 +936,7 @@ mod tests {
 		assert_eq!(subject_alt_names, expected_alt_names);
 	}
 
-	#[cfg(feature = "x509-parser")]
+	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	#[test]
 	fn parse_ia5string_subject() {
 		// Create and serialize a certificate with a subject containing an IA5String email address.
@@ -968,7 +966,7 @@ mod tests {
 		assert_eq!(names, expected_names);
 	}
 
-	#[cfg(feature = "x509-parser")]
+	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	#[test]
 	fn converts_from_ip() {
 		let ip = Ipv4Addr::new(2, 4, 6, 8);
@@ -990,8 +988,10 @@ mod tests {
 		assert!(actual.subject_alt_names.contains(&ip_san));
 	}
 
-	#[cfg(feature = "x509-parser")]
+	#[cfg(all(feature = "pem", feature = "x509-parser"))]
 	mod test_key_identifier_from_ca {
+		use pki_types::pem::PemObject;
+
 		use super::*;
 
 		#[test]
