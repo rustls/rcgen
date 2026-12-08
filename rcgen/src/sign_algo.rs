@@ -13,47 +13,6 @@ use crate::ring_like::signature::{EcdsaSigningAlgorithm, EdDSAParameters, RsaEnc
 #[cfg(any(feature = "crypto", feature = "x509-parser"))]
 use crate::Error;
 
-#[cfg(feature = "crypto")]
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum SignAlgo {
-	EcDsa(&'static EcdsaSigningAlgorithm),
-	EdDsa(&'static EdDSAParameters),
-	#[cfg(feature = "aws_lc_rs")]
-	PqDsa(&'static PqdsaSigningAlgorithm),
-	Rsa(&'static dyn RsaEncoding),
-}
-
-/// The kind of key an algorithm applies to
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum KeyFamily {
-	Rsa,
-	Ecdsa,
-	Ed25519,
-	// Each ML-DSA parameter set has its own key and signature algorithm
-	MlDsa44,
-	MlDsa65,
-	MlDsa87,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum SignatureAlgorithmParams {
-	/// Omit the parameters
-	None,
-	/// Write null parameters
-	Null,
-}
-
-/// The parameters of a public key's `AlgorithmIdentifier`
-#[derive(Clone, Copy, PartialEq, Hash)]
-enum PublicKeyParameters {
-	/// Omit the parameters
-	Absent,
-	/// Write null parameters
-	Null,
-	/// Write a named curve OID
-	NamedCurve(&'static [u64]),
-}
-
 /// The algorithm of a public key, as identified in a `SubjectPublicKeyInfo`
 #[derive(Clone)]
 pub struct PublicKeyAlgorithm {
@@ -560,6 +519,7 @@ pub(crate) mod algo {
 		signature: &sig_alg::ML_DSA_87,
 	};
 }
+
 // Signature algorithm IDs as per https://tools.ietf.org/html/rfc4055
 impl SignatureAlgorithm {
 	fn alg_ident_oid(&self) -> ObjectIdentifier {
@@ -580,4 +540,45 @@ impl SignatureAlgorithm {
 			self.write_params(writer);
 		});
 	}
+}
+
+#[cfg(feature = "crypto")]
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum SignAlgo {
+	EcDsa(&'static EcdsaSigningAlgorithm),
+	EdDsa(&'static EdDSAParameters),
+	#[cfg(feature = "aws_lc_rs")]
+	PqDsa(&'static PqdsaSigningAlgorithm),
+	Rsa(&'static dyn RsaEncoding),
+}
+
+/// The kind of key an algorithm applies to
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum KeyFamily {
+	Rsa,
+	Ecdsa,
+	Ed25519,
+	// Each ML-DSA parameter set has its own key and signature algorithm
+	MlDsa44,
+	MlDsa65,
+	MlDsa87,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum SignatureAlgorithmParams {
+	/// Omit the parameters
+	None,
+	/// Write null parameters
+	Null,
+}
+
+/// The parameters of a public key's `AlgorithmIdentifier`
+#[derive(Clone, Copy, PartialEq, Hash)]
+enum PublicKeyParameters {
+	/// Omit the parameters
+	Absent,
+	/// Write null parameters
+	Null,
+	/// Write a named curve OID
+	NamedCurve(&'static [u64]),
 }
