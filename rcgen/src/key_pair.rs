@@ -701,56 +701,57 @@ impl fmt::Debug for KeyPairKind {
 /// The backend primitive implementing `alg`, or an error if the backend doesn't support it
 #[cfg(feature = "crypto")]
 fn signing_alg(alg: &KeyPairAlgorithm) -> Result<SignAlgo, Error> {
-	static SUPPORTED: &[(&KeyPairAlgorithm, SignAlgo)] = &[
-		(
-			&RSA_PKCS1_SHA256,
-			SignAlgo::Rsa(&signature::RSA_PKCS1_SHA256),
-		),
-		(
-			&RSA_PKCS1_SHA384,
-			SignAlgo::Rsa(&signature::RSA_PKCS1_SHA384),
-		),
-		(
-			&RSA_PKCS1_SHA512,
-			SignAlgo::Rsa(&signature::RSA_PKCS1_SHA512),
-		),
-		(
-			&ECDSA_P256_SHA256,
-			SignAlgo::EcDsa(&signature::ECDSA_P256_SHA256_ASN1_SIGNING),
-		),
-		(
-			&ECDSA_P384_SHA384,
-			SignAlgo::EcDsa(&signature::ECDSA_P384_SHA384_ASN1_SIGNING),
-		),
-		#[cfg(feature = "aws_lc_rs")]
-		(
-			&ECDSA_P521_SHA256,
-			SignAlgo::EcDsa(&signature::ECDSA_P521_SHA256_ASN1_SIGNING),
-		),
-		#[cfg(feature = "aws_lc_rs")]
-		(
-			&ECDSA_P521_SHA384,
-			SignAlgo::EcDsa(&signature::ECDSA_P521_SHA384_ASN1_SIGNING),
-		),
-		#[cfg(feature = "aws_lc_rs")]
-		(
-			&ECDSA_P521_SHA512,
-			SignAlgo::EcDsa(&signature::ECDSA_P521_SHA512_ASN1_SIGNING),
-		),
-		(&ED25519, SignAlgo::EdDsa(&signature::ED25519)),
-		#[cfg(feature = "aws_lc_rs")]
-		(&ML_DSA_44, SignAlgo::PqDsa(&ML_DSA_44_SIGNING)),
-		#[cfg(feature = "aws_lc_rs")]
-		(&ML_DSA_65, SignAlgo::PqDsa(&ML_DSA_65_SIGNING)),
-		#[cfg(feature = "aws_lc_rs")]
-		(&ML_DSA_87, SignAlgo::PqDsa(&ML_DSA_87_SIGNING)),
-	];
-
-	SUPPORTED
+	SUPPORTED_ALGORITHMS
 		.iter()
 		.find_map(|(supported, sign_alg)| (*supported == alg).then_some(*sign_alg))
 		.ok_or(Error::KeyPairAlgorithmUnavailable)
 }
+
+#[cfg(feature = "crypto")]
+static SUPPORTED_ALGORITHMS: &[(&KeyPairAlgorithm, SignAlgo)] = &[
+	(
+		&RSA_PKCS1_SHA256,
+		SignAlgo::Rsa(&signature::RSA_PKCS1_SHA256),
+	),
+	(
+		&RSA_PKCS1_SHA384,
+		SignAlgo::Rsa(&signature::RSA_PKCS1_SHA384),
+	),
+	(
+		&RSA_PKCS1_SHA512,
+		SignAlgo::Rsa(&signature::RSA_PKCS1_SHA512),
+	),
+	(
+		&ECDSA_P256_SHA256,
+		SignAlgo::EcDsa(&signature::ECDSA_P256_SHA256_ASN1_SIGNING),
+	),
+	(
+		&ECDSA_P384_SHA384,
+		SignAlgo::EcDsa(&signature::ECDSA_P384_SHA384_ASN1_SIGNING),
+	),
+	#[cfg(feature = "aws_lc_rs")]
+	(
+		&ECDSA_P521_SHA256,
+		SignAlgo::EcDsa(&signature::ECDSA_P521_SHA256_ASN1_SIGNING),
+	),
+	#[cfg(feature = "aws_lc_rs")]
+	(
+		&ECDSA_P521_SHA384,
+		SignAlgo::EcDsa(&signature::ECDSA_P521_SHA384_ASN1_SIGNING),
+	),
+	#[cfg(feature = "aws_lc_rs")]
+	(
+		&ECDSA_P521_SHA512,
+		SignAlgo::EcDsa(&signature::ECDSA_P521_SHA512_ASN1_SIGNING),
+	),
+	(&ED25519, SignAlgo::EdDsa(&signature::ED25519)),
+	#[cfg(feature = "aws_lc_rs")]
+	(&ML_DSA_44, SignAlgo::PqDsa(&ML_DSA_44_SIGNING)),
+	#[cfg(feature = "aws_lc_rs")]
+	(&ML_DSA_65, SignAlgo::PqDsa(&ML_DSA_65_SIGNING)),
+	#[cfg(feature = "aws_lc_rs")]
+	(&ML_DSA_87, SignAlgo::PqDsa(&ML_DSA_87_SIGNING)),
+];
 
 #[cfg(all(test, feature = "crypto"))]
 mod test {
