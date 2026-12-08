@@ -33,88 +33,6 @@ use crate::Error;
 #[cfg(feature = "pem")]
 use crate::ENCODE_CONFIG;
 
-/// A key pair variant
-#[allow(clippy::large_enum_variant)]
-#[cfg(feature = "crypto")]
-pub(crate) enum KeyPairKind {
-	/// A Ecdsa key pair
-	Ec(EcdsaKeyPair),
-	/// A Ed25519 key pair
-	Ed(Ed25519KeyPair),
-	/// A Pqdsa key pair
-	#[cfg(feature = "aws_lc_rs")]
-	Pq(PqdsaKeyPair),
-	/// A RSA key pair
-	Rsa(RsaKeyPair, &'static dyn RsaEncoding),
-}
-
-#[cfg(feature = "crypto")]
-impl fmt::Debug for KeyPairKind {
-	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-		match self {
-			Self::Ec(key_pair) => write!(f, "{key_pair:?}"),
-			Self::Ed(key_pair) => write!(f, "{key_pair:?}"),
-			#[cfg(feature = "aws_lc_rs")]
-			Self::Pq(key_pair) => write!(f, "{key_pair:?}"),
-			Self::Rsa(key_pair, _) => write!(f, "{key_pair:?}"),
-		}
-	}
-}
-
-/// The backend primitive implementing `alg`, or an error if the backend doesn't support it
-#[cfg(feature = "crypto")]
-fn signing_alg(alg: &KeyPairAlgorithm) -> Result<SignAlgo, Error> {
-	static SUPPORTED: &[(&KeyPairAlgorithm, SignAlgo)] = &[
-		(
-			&RSA_PKCS1_SHA256,
-			SignAlgo::Rsa(&signature::RSA_PKCS1_SHA256),
-		),
-		(
-			&RSA_PKCS1_SHA384,
-			SignAlgo::Rsa(&signature::RSA_PKCS1_SHA384),
-		),
-		(
-			&RSA_PKCS1_SHA512,
-			SignAlgo::Rsa(&signature::RSA_PKCS1_SHA512),
-		),
-		(
-			&ECDSA_P256_SHA256,
-			SignAlgo::EcDsa(&signature::ECDSA_P256_SHA256_ASN1_SIGNING),
-		),
-		(
-			&ECDSA_P384_SHA384,
-			SignAlgo::EcDsa(&signature::ECDSA_P384_SHA384_ASN1_SIGNING),
-		),
-		#[cfg(feature = "aws_lc_rs")]
-		(
-			&ECDSA_P521_SHA256,
-			SignAlgo::EcDsa(&signature::ECDSA_P521_SHA256_ASN1_SIGNING),
-		),
-		#[cfg(feature = "aws_lc_rs")]
-		(
-			&ECDSA_P521_SHA384,
-			SignAlgo::EcDsa(&signature::ECDSA_P521_SHA384_ASN1_SIGNING),
-		),
-		#[cfg(feature = "aws_lc_rs")]
-		(
-			&ECDSA_P521_SHA512,
-			SignAlgo::EcDsa(&signature::ECDSA_P521_SHA512_ASN1_SIGNING),
-		),
-		(&ED25519, SignAlgo::EdDsa(&signature::ED25519)),
-		#[cfg(feature = "aws_lc_rs")]
-		(&ML_DSA_44, SignAlgo::PqDsa(&ML_DSA_44_SIGNING)),
-		#[cfg(feature = "aws_lc_rs")]
-		(&ML_DSA_65, SignAlgo::PqDsa(&ML_DSA_65_SIGNING)),
-		#[cfg(feature = "aws_lc_rs")]
-		(&ML_DSA_87, SignAlgo::PqDsa(&ML_DSA_87_SIGNING)),
-	];
-
-	SUPPORTED
-		.iter()
-		.find_map(|(supported, sign_alg)| (*supported == alg).then_some(*sign_alg))
-		.ok_or(Error::KeyPairAlgorithmUnavailable)
-}
-
 /// A key pair used to sign certificates and CSRs
 #[cfg(feature = "crypto")]
 #[derive(Debug)]
@@ -750,6 +668,88 @@ pub(crate) fn serialize_public_key_der(key: &(impl PublicKeyData + ?Sized), writ
 		let pk = key.der_bytes();
 		writer.next().write_bitvec_bytes(pk, pk.len() * 8);
 	})
+}
+
+/// A key pair variant
+#[allow(clippy::large_enum_variant)]
+#[cfg(feature = "crypto")]
+pub(crate) enum KeyPairKind {
+	/// A Ecdsa key pair
+	Ec(EcdsaKeyPair),
+	/// A Ed25519 key pair
+	Ed(Ed25519KeyPair),
+	/// A Pqdsa key pair
+	#[cfg(feature = "aws_lc_rs")]
+	Pq(PqdsaKeyPair),
+	/// A RSA key pair
+	Rsa(RsaKeyPair, &'static dyn RsaEncoding),
+}
+
+#[cfg(feature = "crypto")]
+impl fmt::Debug for KeyPairKind {
+	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+		match self {
+			Self::Ec(key_pair) => write!(f, "{key_pair:?}"),
+			Self::Ed(key_pair) => write!(f, "{key_pair:?}"),
+			#[cfg(feature = "aws_lc_rs")]
+			Self::Pq(key_pair) => write!(f, "{key_pair:?}"),
+			Self::Rsa(key_pair, _) => write!(f, "{key_pair:?}"),
+		}
+	}
+}
+
+/// The backend primitive implementing `alg`, or an error if the backend doesn't support it
+#[cfg(feature = "crypto")]
+fn signing_alg(alg: &KeyPairAlgorithm) -> Result<SignAlgo, Error> {
+	static SUPPORTED: &[(&KeyPairAlgorithm, SignAlgo)] = &[
+		(
+			&RSA_PKCS1_SHA256,
+			SignAlgo::Rsa(&signature::RSA_PKCS1_SHA256),
+		),
+		(
+			&RSA_PKCS1_SHA384,
+			SignAlgo::Rsa(&signature::RSA_PKCS1_SHA384),
+		),
+		(
+			&RSA_PKCS1_SHA512,
+			SignAlgo::Rsa(&signature::RSA_PKCS1_SHA512),
+		),
+		(
+			&ECDSA_P256_SHA256,
+			SignAlgo::EcDsa(&signature::ECDSA_P256_SHA256_ASN1_SIGNING),
+		),
+		(
+			&ECDSA_P384_SHA384,
+			SignAlgo::EcDsa(&signature::ECDSA_P384_SHA384_ASN1_SIGNING),
+		),
+		#[cfg(feature = "aws_lc_rs")]
+		(
+			&ECDSA_P521_SHA256,
+			SignAlgo::EcDsa(&signature::ECDSA_P521_SHA256_ASN1_SIGNING),
+		),
+		#[cfg(feature = "aws_lc_rs")]
+		(
+			&ECDSA_P521_SHA384,
+			SignAlgo::EcDsa(&signature::ECDSA_P521_SHA384_ASN1_SIGNING),
+		),
+		#[cfg(feature = "aws_lc_rs")]
+		(
+			&ECDSA_P521_SHA512,
+			SignAlgo::EcDsa(&signature::ECDSA_P521_SHA512_ASN1_SIGNING),
+		),
+		(&ED25519, SignAlgo::EdDsa(&signature::ED25519)),
+		#[cfg(feature = "aws_lc_rs")]
+		(&ML_DSA_44, SignAlgo::PqDsa(&ML_DSA_44_SIGNING)),
+		#[cfg(feature = "aws_lc_rs")]
+		(&ML_DSA_65, SignAlgo::PqDsa(&ML_DSA_65_SIGNING)),
+		#[cfg(feature = "aws_lc_rs")]
+		(&ML_DSA_87, SignAlgo::PqDsa(&ML_DSA_87_SIGNING)),
+	];
+
+	SUPPORTED
+		.iter()
+		.find_map(|(supported, sign_alg)| (*supported == alg).then_some(*sign_alg))
+		.ok_or(Error::KeyPairAlgorithmUnavailable)
 }
 
 #[cfg(all(test, feature = "crypto"))]
