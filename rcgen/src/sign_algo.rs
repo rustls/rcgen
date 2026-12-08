@@ -570,3 +570,52 @@ enum PublicKeyParameters {
 	/// Write a named curve OID
 	NamedCurve(&'static [u64]),
 }
+
+#[cfg(test)]
+mod tests {
+	use std::collections::hash_map::DefaultHasher;
+	use std::hash::{Hash, Hasher};
+
+	use super::*;
+
+	#[test]
+	fn signature_algos_different() {
+		// TODO unify this with test_key_params_mismatch.
+		// Note that that test doesn't have a full list of signature
+		// algorithms, as it has no access to the iter function.
+		for (i, alg_i) in SignatureAlgorithm::ALGORITHMS.iter().enumerate() {
+			for (j, alg_j) in SignatureAlgorithm::ALGORITHMS.iter().enumerate() {
+				assert_eq!(
+					alg_i == alg_j,
+					i == j,
+					"Algorithm relationship mismatch for algorithm index pair {i} and {j}"
+				);
+			}
+		}
+	}
+
+	#[test]
+	fn algo_hash_agrees_with_eq() {
+		fn hash(value: &impl Hash) -> u64 {
+			let mut hasher = DefaultHasher::new();
+			value.hash(&mut hasher);
+			hasher.finish()
+		}
+
+		for alg_i in SignatureAlgorithm::ALGORITHMS.iter() {
+			for alg_j in SignatureAlgorithm::ALGORITHMS.iter() {
+				assert!(alg_i != alg_j || hash(alg_i) == hash(alg_j));
+			}
+		}
+		for alg_i in PublicKeyAlgorithm::ALGORITHMS.iter() {
+			for alg_j in PublicKeyAlgorithm::ALGORITHMS.iter() {
+				assert!(alg_i != alg_j || hash(alg_i) == hash(alg_j));
+			}
+		}
+		for alg_i in KeyPairAlgorithm::ALGORITHMS.iter() {
+			for alg_j in KeyPairAlgorithm::ALGORITHMS.iter() {
+				assert!(alg_i != alg_j || hash(alg_i) == hash(alg_j));
+			}
+		}
+	}
+}
