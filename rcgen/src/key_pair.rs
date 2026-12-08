@@ -1,6 +1,8 @@
 #[cfg(feature = "crypto")]
 use std::fmt;
 
+#[cfg(all(feature = "crypto", feature = "aws_lc_rs"))]
+use aws_lc_rs::encoding::AsDer;
 #[cfg(feature = "aws_lc_rs")]
 use aws_lc_rs::signature::{PqdsaKeyPair, ML_DSA_44_SIGNING, ML_DSA_65_SIGNING, ML_DSA_87_SIGNING};
 #[cfg(feature = "pem")]
@@ -9,6 +11,8 @@ use pem::Pem;
 use pki_types::PrivateKeyDer;
 #[cfg(feature = "crypto")]
 use pki_types::PrivatePkcs8KeyDer;
+#[cfg(feature = "x509-parser")]
+use x509_parser::prelude::FromDer;
 use yasna::{DERWriter, DERWriterSeq};
 
 #[cfg(any(feature = "crypto", feature = "pem"))]
@@ -139,8 +143,6 @@ impl KeyPair {
 		sign_alg: &'static dyn RsaEncoding,
 		key_size: KeySize,
 	) -> Result<(Self, PrivateKeyDer<'static>), Error> {
-		use aws_lc_rs::encoding::AsDer;
-
 		let key_pair = RsaKeyPair::generate(key_size)._err()?;
 		let der = PrivateKeyDer::Pkcs8(key_pair.as_der()._err()?.as_ref().to_vec().into());
 
@@ -593,11 +595,8 @@ impl SubjectPublicKeyInfo {
 	/// Create a `SubjectPublicKey` value from DER-encoded SubjectPublicKeyInfo bytes
 	#[cfg(feature = "x509-parser")]
 	pub fn from_der(spki_der: &[u8]) -> Result<Self, Error> {
-		use x509_parser::prelude::FromDer;
-		use x509_parser::x509::SubjectPublicKeyInfo;
-
-		let (rem, spki) =
-			SubjectPublicKeyInfo::from_der(spki_der).map_err(|e| Error::X509(e.to_string()))?;
+		let (rem, spki) = x509_parser::x509::SubjectPublicKeyInfo::from_der(spki_der)
+			.map_err(|e| Error::X509(e.to_string()))?;
 		if !rem.is_empty() {
 			return Err(Error::X509(
 				"trailing bytes in SubjectPublicKeyInfo".to_string(),
