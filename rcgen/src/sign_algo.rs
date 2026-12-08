@@ -85,7 +85,7 @@ impl PublicKeyAlgorithm {
 	#[cfg(any(feature = "x509-parser", test))]
 	pub(crate) fn iter() -> std::slice::Iter<'static, &'static PublicKeyAlgorithm> {
 		use key_alg::*;
-		static ALGORITHMS: &[&PublicKeyAlgorithm] = &[
+		const ALGORITHMS: &[&PublicKeyAlgorithm] = &[
 			&RSA,
 			&ECDSA_P256,
 			&ECDSA_P384,
@@ -144,7 +144,7 @@ pub mod key_alg {
 	use crate::oid::*;
 
 	/// RSA public keys, as per [RFC 4055](https://tools.ietf.org/html/rfc4055)
-	pub static RSA: PublicKeyAlgorithm = PublicKeyAlgorithm {
+	pub const RSA: PublicKeyAlgorithm = PublicKeyAlgorithm {
 		name: "RSA",
 		family: KeyFamily::Rsa,
 		oid_components: RSA_ENCRYPTION,
@@ -152,7 +152,7 @@ pub mod key_alg {
 	};
 
 	/// ECDSA public keys on the P-256 curve, as per [RFC 5480](https://tools.ietf.org/html/rfc5480)
-	pub static ECDSA_P256: PublicKeyAlgorithm = PublicKeyAlgorithm {
+	pub const ECDSA_P256: PublicKeyAlgorithm = PublicKeyAlgorithm {
 		name: "ECDSA_P256",
 		family: KeyFamily::Ecdsa,
 		oid_components: EC_PUBLIC_KEY,
@@ -160,7 +160,7 @@ pub mod key_alg {
 	};
 
 	/// ECDSA public keys on the P-384 curve, as per [RFC 5480](https://tools.ietf.org/html/rfc5480)
-	pub static ECDSA_P384: PublicKeyAlgorithm = PublicKeyAlgorithm {
+	pub const ECDSA_P384: PublicKeyAlgorithm = PublicKeyAlgorithm {
 		name: "ECDSA_P384",
 		family: KeyFamily::Ecdsa,
 		oid_components: EC_PUBLIC_KEY,
@@ -170,7 +170,7 @@ pub mod key_alg {
 	/// ECDSA public keys on the P-521 curve, as per [RFC 5480](https://tools.ietf.org/html/rfc5480)
 	///
 	/// Signing with such a key is only supported with the `aws_lc_rs` backend.
-	pub static ECDSA_P521: PublicKeyAlgorithm = PublicKeyAlgorithm {
+	pub const ECDSA_P521: PublicKeyAlgorithm = PublicKeyAlgorithm {
 		name: "ECDSA_P521",
 		family: KeyFamily::Ecdsa,
 		oid_components: EC_PUBLIC_KEY,
@@ -178,7 +178,7 @@ pub mod key_alg {
 	};
 
 	/// Ed25519 public keys, as per [RFC 8410](https://tools.ietf.org/html/rfc8410)
-	pub static ED25519: PublicKeyAlgorithm = PublicKeyAlgorithm {
+	pub const ED25519: PublicKeyAlgorithm = PublicKeyAlgorithm {
 		name: "ED25519",
 		family: KeyFamily::Ed25519,
 		// id-Ed25519 in RFC 8410
@@ -189,7 +189,7 @@ pub mod key_alg {
 	/// ML-DSA-44 public keys, as per [RFC 9881](https://www.rfc-editor.org/rfc/rfc9881)
 	///
 	/// Signing with such a key is only supported with the `aws_lc_rs` backend.
-	pub static ML_DSA_44: PublicKeyAlgorithm = PublicKeyAlgorithm {
+	pub const ML_DSA_44: PublicKeyAlgorithm = PublicKeyAlgorithm {
 		name: "ML_DSA_44",
 		family: KeyFamily::MlDsa44,
 		oid_components: crate::oid::ML_DSA_44,
@@ -199,7 +199,7 @@ pub mod key_alg {
 	/// ML-DSA-65 public keys, as per [RFC 9881](https://www.rfc-editor.org/rfc/rfc9881)
 	///
 	/// Signing with such a key is only supported with the `aws_lc_rs` backend.
-	pub static ML_DSA_65: PublicKeyAlgorithm = PublicKeyAlgorithm {
+	pub const ML_DSA_65: PublicKeyAlgorithm = PublicKeyAlgorithm {
 		name: "ML_DSA_65",
 		family: KeyFamily::MlDsa65,
 		oid_components: crate::oid::ML_DSA_65,
@@ -209,7 +209,7 @@ pub mod key_alg {
 	/// ML-DSA-87 public keys, as per [RFC 9881](https://www.rfc-editor.org/rfc/rfc9881)
 	///
 	/// Signing with such a key is only supported with the `aws_lc_rs` backend.
-	pub static ML_DSA_87: PublicKeyAlgorithm = PublicKeyAlgorithm {
+	pub const ML_DSA_87: PublicKeyAlgorithm = PublicKeyAlgorithm {
 		name: "ML_DSA_87",
 		family: KeyFamily::MlDsa87,
 		oid_components: crate::oid::ML_DSA_87,
@@ -251,7 +251,7 @@ impl SignatureAlgorithm {
 	#[cfg(any(all(feature = "crypto", feature = "x509-parser"), test))]
 	pub(crate) fn iter() -> std::slice::Iter<'static, &'static SignatureAlgorithm> {
 		use sig_alg::*;
-		static ALGORITHMS: &[&SignatureAlgorithm] = &[
+		const ALGORITHMS: &[&SignatureAlgorithm] = &[
 			&RSA_PKCS1_SHA256,
 			&RSA_PKCS1_SHA384,
 			&RSA_PKCS1_SHA512,
@@ -278,7 +278,7 @@ pub mod sig_alg {
 	use super::{KeyFamily, SignatureAlgorithm, SignatureAlgorithmParams};
 
 	/// RSA signing with PKCS#1 1.5 padding and SHA-256 hashing as per [RFC 4055](https://tools.ietf.org/html/rfc4055)
-	pub static RSA_PKCS1_SHA256: SignatureAlgorithm = SignatureAlgorithm {
+	pub const RSA_PKCS1_SHA256: SignatureAlgorithm = SignatureAlgorithm {
 		name: "RSA_PKCS1_SHA256",
 		family: KeyFamily::Rsa,
 		// sha256WithRSAEncryption in RFC 4055
@@ -287,7 +287,7 @@ pub mod sig_alg {
 	};
 
 	/// RSA signing with PKCS#1 1.5 padding and SHA-384 hashing as per [RFC 4055](https://tools.ietf.org/html/rfc4055)
-	pub static RSA_PKCS1_SHA384: SignatureAlgorithm = SignatureAlgorithm {
+	pub const RSA_PKCS1_SHA384: SignatureAlgorithm = SignatureAlgorithm {
 		name: "RSA_PKCS1_SHA384",
 		family: KeyFamily::Rsa,
 		// sha384WithRSAEncryption in RFC 4055
@@ -296,7 +296,7 @@ pub mod sig_alg {
 	};
 
 	/// RSA signing with PKCS#1 1.5 padding and SHA-512 hashing as per [RFC 4055](https://tools.ietf.org/html/rfc4055)
-	pub static RSA_PKCS1_SHA512: SignatureAlgorithm = SignatureAlgorithm {
+	pub const RSA_PKCS1_SHA512: SignatureAlgorithm = SignatureAlgorithm {
 		name: "RSA_PKCS1_SHA512",
 		family: KeyFamily::Rsa,
 		// sha512WithRSAEncryption in RFC 4055
@@ -305,7 +305,7 @@ pub mod sig_alg {
 	};
 
 	/// ECDSA signing with SHA-256 hashing as per [RFC 5758](https://tools.ietf.org/html/rfc5758#section-3.2)
-	pub static ECDSA_SHA256: SignatureAlgorithm = SignatureAlgorithm {
+	pub const ECDSA_SHA256: SignatureAlgorithm = SignatureAlgorithm {
 		name: "ECDSA_SHA256",
 		family: KeyFamily::Ecdsa,
 		// ecdsa-with-SHA256 in RFC 5758
@@ -314,7 +314,7 @@ pub mod sig_alg {
 	};
 
 	/// ECDSA signing with SHA-384 hashing as per [RFC 5758](https://tools.ietf.org/html/rfc5758#section-3.2)
-	pub static ECDSA_SHA384: SignatureAlgorithm = SignatureAlgorithm {
+	pub const ECDSA_SHA384: SignatureAlgorithm = SignatureAlgorithm {
 		name: "ECDSA_SHA384",
 		family: KeyFamily::Ecdsa,
 		// ecdsa-with-SHA384 in RFC 5758
@@ -323,7 +323,7 @@ pub mod sig_alg {
 	};
 
 	/// ECDSA signing with SHA-512 hashing as per [RFC 5758](https://tools.ietf.org/html/rfc5758#section-3.2)
-	pub static ECDSA_SHA512: SignatureAlgorithm = SignatureAlgorithm {
+	pub const ECDSA_SHA512: SignatureAlgorithm = SignatureAlgorithm {
 		name: "ECDSA_SHA512",
 		family: KeyFamily::Ecdsa,
 		// ecdsa-with-SHA512 in RFC 5758
@@ -332,7 +332,7 @@ pub mod sig_alg {
 	};
 
 	/// ED25519 curve signing as per [RFC 8410](https://tools.ietf.org/html/rfc8410)
-	pub static ED25519: SignatureAlgorithm = SignatureAlgorithm {
+	pub const ED25519: SignatureAlgorithm = SignatureAlgorithm {
 		name: "ED25519",
 		family: KeyFamily::Ed25519,
 		// id-Ed25519 in RFC 8410
@@ -341,7 +341,7 @@ pub mod sig_alg {
 	};
 
 	/// ML-DSA-44 signing as per <https://www.ietf.org/archive/id/draft-ietf-lamps-dilithium-certificates-12.html#name-identifiers>.
-	pub static ML_DSA_44: SignatureAlgorithm = SignatureAlgorithm {
+	pub const ML_DSA_44: SignatureAlgorithm = SignatureAlgorithm {
 		name: "ML_DSA_44",
 		family: KeyFamily::MlDsa44,
 		oid_components: crate::oid::ML_DSA_44,
@@ -349,7 +349,7 @@ pub mod sig_alg {
 	};
 
 	/// ML-DSA-65 signing as per <https://www.ietf.org/archive/id/draft-ietf-lamps-dilithium-certificates-12.html#name-identifiers>.
-	pub static ML_DSA_65: SignatureAlgorithm = SignatureAlgorithm {
+	pub const ML_DSA_65: SignatureAlgorithm = SignatureAlgorithm {
 		name: "ML_DSA_65",
 		family: KeyFamily::MlDsa65,
 		oid_components: crate::oid::ML_DSA_65,
@@ -357,7 +357,7 @@ pub mod sig_alg {
 	};
 
 	/// ML-DSA-87 signing as per <https://www.ietf.org/archive/id/draft-ietf-lamps-dilithium-certificates-12.html#name-identifiers>.
-	pub static ML_DSA_87: SignatureAlgorithm = SignatureAlgorithm {
+	pub const ML_DSA_87: SignatureAlgorithm = SignatureAlgorithm {
 		name: "ML_DSA_87",
 		family: KeyFamily::MlDsa87,
 		oid_components: crate::oid::ML_DSA_87,
@@ -396,7 +396,7 @@ impl KeyPairAlgorithm {
 	#[cfg(test)]
 	pub(crate) fn iter() -> std::slice::Iter<'static, &'static KeyPairAlgorithm> {
 		use algo::*;
-		static ALGORITHMS: &[&KeyPairAlgorithm] = &[
+		const ALGORITHMS: &[&KeyPairAlgorithm] = &[
 			&RSA_PKCS1_SHA256,
 			&RSA_PKCS1_SHA384,
 			&RSA_PKCS1_SHA512,
@@ -450,35 +450,35 @@ pub(crate) mod algo {
 	use super::*;
 
 	/// RSA signing with PKCS#1 1.5 padding and SHA-256 hashing as per [RFC 4055](https://tools.ietf.org/html/rfc4055)
-	pub static RSA_PKCS1_SHA256: KeyPairAlgorithm = KeyPairAlgorithm {
+	pub const RSA_PKCS1_SHA256: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "RSA_PKCS1_SHA256",
 		key: &key_alg::RSA,
 		signature: &sig_alg::RSA_PKCS1_SHA256,
 	};
 
 	/// RSA signing with PKCS#1 1.5 padding and SHA-384 hashing as per [RFC 4055](https://tools.ietf.org/html/rfc4055)
-	pub static RSA_PKCS1_SHA384: KeyPairAlgorithm = KeyPairAlgorithm {
+	pub const RSA_PKCS1_SHA384: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "RSA_PKCS1_SHA384",
 		key: &key_alg::RSA,
 		signature: &sig_alg::RSA_PKCS1_SHA384,
 	};
 
 	/// RSA signing with PKCS#1 1.5 padding and SHA-512 hashing as per [RFC 4055](https://tools.ietf.org/html/rfc4055)
-	pub static RSA_PKCS1_SHA512: KeyPairAlgorithm = KeyPairAlgorithm {
+	pub const RSA_PKCS1_SHA512: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "RSA_PKCS1_SHA512",
 		key: &key_alg::RSA,
 		signature: &sig_alg::RSA_PKCS1_SHA512,
 	};
 
 	/// ECDSA signing using the P-256 curves and SHA-256 hashing as per [RFC 5758](https://tools.ietf.org/html/rfc5758#section-3.2)
-	pub static ECDSA_P256_SHA256: KeyPairAlgorithm = KeyPairAlgorithm {
+	pub const ECDSA_P256_SHA256: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "ECDSA_P256_SHA256",
 		key: &key_alg::ECDSA_P256,
 		signature: &sig_alg::ECDSA_SHA256,
 	};
 
 	/// ECDSA signing using the P-384 curves and SHA-384 hashing as per [RFC 5758](https://tools.ietf.org/html/rfc5758#section-3.2)
-	pub static ECDSA_P384_SHA384: KeyPairAlgorithm = KeyPairAlgorithm {
+	pub const ECDSA_P384_SHA384: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "ECDSA_P384_SHA384",
 		key: &key_alg::ECDSA_P384,
 		signature: &sig_alg::ECDSA_SHA384,
@@ -489,7 +489,7 @@ pub(crate) mod algo {
 	/// Note that this algorithm is not widely supported, and is not supported in TLS 1.3.
 	///
 	/// Only supported with the `aws_lc_rs` backend.
-	pub static ECDSA_P521_SHA256: KeyPairAlgorithm = KeyPairAlgorithm {
+	pub const ECDSA_P521_SHA256: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "ECDSA_P521_SHA256",
 		key: &key_alg::ECDSA_P521,
 		signature: &sig_alg::ECDSA_SHA256,
@@ -500,7 +500,7 @@ pub(crate) mod algo {
 	/// Note that this algorithm is not widely supported, and is not supported in TLS 1.3.
 	///
 	/// Only supported with the `aws_lc_rs` backend.
-	pub static ECDSA_P521_SHA384: KeyPairAlgorithm = KeyPairAlgorithm {
+	pub const ECDSA_P521_SHA384: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "ECDSA_P521_SHA384",
 		key: &key_alg::ECDSA_P521,
 		signature: &sig_alg::ECDSA_SHA384,
@@ -509,14 +509,14 @@ pub(crate) mod algo {
 	/// ECDSA signing using the P-521 curves and SHA-512 hashing as per [RFC 5758](https://tools.ietf.org/html/rfc5758#section-3.2)
 	///
 	/// Only supported with the `aws_lc_rs` backend.
-	pub static ECDSA_P521_SHA512: KeyPairAlgorithm = KeyPairAlgorithm {
+	pub const ECDSA_P521_SHA512: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "ECDSA_P521_SHA512",
 		key: &key_alg::ECDSA_P521,
 		signature: &sig_alg::ECDSA_SHA512,
 	};
 
 	/// ED25519 curve signing as per [RFC 8410](https://tools.ietf.org/html/rfc8410)
-	pub static ED25519: KeyPairAlgorithm = KeyPairAlgorithm {
+	pub const ED25519: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "ED25519",
 		key: &key_alg::ED25519,
 		signature: &sig_alg::ED25519,
@@ -525,7 +525,7 @@ pub(crate) mod algo {
 	/// ML-DSA-44 signing as per <https://www.ietf.org/archive/id/draft-ietf-lamps-dilithium-certificates-12.html#name-identifiers>.
 	///
 	/// Only supported with the `aws_lc_rs` backend.
-	pub static ML_DSA_44: KeyPairAlgorithm = KeyPairAlgorithm {
+	pub const ML_DSA_44: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "ML_DSA_44",
 		key: &key_alg::ML_DSA_44,
 		signature: &sig_alg::ML_DSA_44,
@@ -534,7 +534,7 @@ pub(crate) mod algo {
 	/// ML-DSA-65 signing as per <https://www.ietf.org/archive/id/draft-ietf-lamps-dilithium-certificates-12.html#name-identifiers>.
 	///
 	/// Only supported with the `aws_lc_rs` backend.
-	pub static ML_DSA_65: KeyPairAlgorithm = KeyPairAlgorithm {
+	pub const ML_DSA_65: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "ML_DSA_65",
 		key: &key_alg::ML_DSA_65,
 		signature: &sig_alg::ML_DSA_65,
@@ -543,7 +543,7 @@ pub(crate) mod algo {
 	/// ML-DSA-87 signing as per <https://www.ietf.org/archive/id/draft-ietf-lamps-dilithium-certificates-12.html#name-identifiers>.
 	///
 	/// Only supported with the `aws_lc_rs` backend.
-	pub static ML_DSA_87: KeyPairAlgorithm = KeyPairAlgorithm {
+	pub const ML_DSA_87: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "ML_DSA_87",
 		key: &key_alg::ML_DSA_87,
 		signature: &sig_alg::ML_DSA_87,
