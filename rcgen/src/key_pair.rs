@@ -360,21 +360,21 @@ impl KeyPair {
 				RsaKeyPair::from_der
 			};
 
-			let serialized_der = key.secret_der().to_vec();
+			let serialized_der = key.secret_der();
 
 			let kind = match signing_alg(alg)? {
 				SignAlgo::EdDsa(_) => KeyPairKind::Ed(
-					Ed25519KeyPair::from_pkcs8_maybe_unchecked(&serialized_der)._err()?,
+					Ed25519KeyPair::from_pkcs8_maybe_unchecked(serialized_der)._err()?,
 				),
 				SignAlgo::EcDsa(sign_alg) => {
-					KeyPairKind::Ec(ecdsa_from_private_key_der(sign_alg, &serialized_der)?)
+					KeyPairKind::Ec(ecdsa_from_private_key_der(sign_alg, serialized_der)?)
 				},
 				SignAlgo::Rsa(sign_alg) => {
-					KeyPairKind::Rsa(rsa_key_pair_from(&serialized_der)._err()?, sign_alg)
+					KeyPairKind::Rsa(rsa_key_pair_from(serialized_der)._err()?, sign_alg)
 				},
 				// ML-DSA keys only come in PKCS#8
 				SignAlgo::PqDsa(sign_alg) if is_pkcs8 => {
-					KeyPairKind::Pq(PqdsaKeyPair::from_pkcs8(sign_alg, &serialized_der)._err()?)
+					KeyPairKind::Pq(PqdsaKeyPair::from_pkcs8(sign_alg, serialized_der)._err()?)
 				},
 				SignAlgo::PqDsa(_) => return Err(Error::CouldNotParseKeyPair),
 			};
