@@ -665,8 +665,8 @@ mod tests {
 				assert!(alg_i != alg_j || hash(alg_i) == hash(alg_j));
 			}
 		}
-		for alg_i in PublicKeyAlgorithm::iter() {
-			for alg_j in PublicKeyAlgorithm::iter() {
+		for alg_i in PublicKeyAlgorithm::ALGORITHMS.iter() {
+			for alg_j in PublicKeyAlgorithm::ALGORITHMS.iter() {
 				assert!(alg_i != alg_j || hash(alg_i) == hash(alg_j));
 			}
 		}
