@@ -360,7 +360,7 @@ pub mod sig_alg {
 ///
 /// [`KeyPair`]: crate::KeyPair
 /// [`SigningKey`]: crate::SigningKey
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 pub struct KeyPairAlgorithm {
 	name: &'static str,
 	key: &'static PublicKeyAlgorithm,
