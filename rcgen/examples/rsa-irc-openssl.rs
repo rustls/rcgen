@@ -1,4 +1,4 @@
-#[cfg(unix)]
+#[cfg(all(unix, feature = "ring"))]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
 	use std::fmt::Write;
 	use std::fs;
@@ -33,7 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 	Ok(())
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, feature = "ring")))]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
 	// Due to the support burden of running OpenSSL on Windows,
 	// we only support the OpenSSL backend on Unix-like systems.

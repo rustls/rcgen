@@ -455,7 +455,7 @@ impl RevokedCertParams {
 	}
 }
 
-#[cfg(all(test, feature = "crypto"))]
+#[cfg(all(test, feature = "crypto", feature = "x509-parser"))]
 mod tests {
 	use x509_parser::num_bigint::BigUint;
 	use x509_parser::{oid_registry, parse_x509_crl};
