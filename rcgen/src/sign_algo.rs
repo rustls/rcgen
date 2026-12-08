@@ -23,7 +23,7 @@ pub(crate) enum SignAlgo {
 
 /// The kind of key an algorithm applies to
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum KeyFamily {
+pub(crate) enum KeyFamily {
 	Rsa,
 	Ecdsa,
 	Ed25519,
@@ -56,7 +56,7 @@ enum PublicKeyParameters {
 #[derive(Clone)]
 pub struct PublicKeyAlgorithm {
 	name: &'static str,
-	family: KeyFamily,
+	pub(crate) family: KeyFamily,
 	oid_components: &'static [u64],
 	params: PublicKeyParameters,
 }
@@ -221,7 +221,7 @@ pub mod key_alg {
 #[derive(Clone)]
 pub struct SignatureAlgorithm {
 	name: &'static str,
-	family: KeyFamily,
+	pub(crate) family: KeyFamily,
 	oid_components: &'static [u64],
 	params: SignatureAlgorithmParams,
 }
@@ -270,11 +270,6 @@ impl SignatureAlgorithm {
 	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	pub(crate) fn from_oid(oid: &[u64]) -> Option<&'static Self> {
 		Self::iter().find(|alg| alg.oid_components == oid).copied()
-	}
-
-	/// Whether a key with algorithm `key` can produce signatures with this algorithm
-	pub(crate) fn suits_key(&self, key: &PublicKeyAlgorithm) -> bool {
-		self.family == key.family
 	}
 }
 
