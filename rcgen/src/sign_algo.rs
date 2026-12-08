@@ -30,7 +30,8 @@ impl PublicKeyAlgorithm {
 	) -> Result<&'static Self, Error> {
 		use x509_parser::prelude::FromDer;
 
-		Self::iter()
+		Self::ALGORITHMS
+			.iter()
 			.find(|alg| {
 				let der = yasna::construct_der(|writer| alg.write_alg_id(writer));
 				let Ok((rest, parsed)) = x509_parser::x509::AlgorithmIdentifier::from_der(&der)
@@ -41,22 +42,6 @@ impl PublicKeyAlgorithm {
 			})
 			.copied()
 			.ok_or(Error::UnsupportedPublicKeyAlgorithm)
-	}
-
-	#[cfg(any(feature = "x509-parser", test))]
-	pub(crate) fn iter() -> std::slice::Iter<'static, &'static PublicKeyAlgorithm> {
-		use key_alg::*;
-		const ALGORITHMS: &[&PublicKeyAlgorithm] = &[
-			&RSA,
-			&ECDSA_P256,
-			&ECDSA_P384,
-			&ECDSA_P521,
-			&ED25519,
-			&ML_DSA_44,
-			&ML_DSA_65,
-			&ML_DSA_87,
-		];
-		ALGORITHMS.iter()
 	}
 
 	/// Writes the algorithm identifier as it appears inside a `SubjectPublicKeyInfo`
@@ -74,6 +59,18 @@ impl PublicKeyAlgorithm {
 			}
 		});
 	}
+
+	#[cfg(any(feature = "x509-parser", test))]
+	pub(crate) const ALGORITHMS: &[&PublicKeyAlgorithm] = &[
+		&key_alg::RSA,
+		&key_alg::ECDSA_P256,
+		&key_alg::ECDSA_P384,
+		&key_alg::ECDSA_P521,
+		&key_alg::ED25519,
+		&key_alg::ML_DSA_44,
+		&key_alg::ML_DSA_65,
+		&key_alg::ML_DSA_87,
+	];
 }
 
 impl fmt::Debug for PublicKeyAlgorithm {
