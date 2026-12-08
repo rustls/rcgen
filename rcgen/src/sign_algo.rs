@@ -208,6 +208,7 @@ impl Hash for SignatureAlgorithm {
 		(self.oid_components, self.params).hash(state);
 	}
 }
+
 impl SignatureAlgorithm {
 	#[cfg(any(all(feature = "crypto", feature = "x509-parser"), test))]
 	pub(crate) fn iter() -> std::slice::Iter<'static, &'static SignatureAlgorithm> {
@@ -231,6 +232,27 @@ impl SignatureAlgorithm {
 	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	pub(crate) fn from_oid(oid: &[u64]) -> Option<&'static Self> {
 		Self::iter().find(|alg| alg.oid_components == oid).copied()
+	}
+
+	fn alg_ident_oid(&self) -> ObjectIdentifier {
+		ObjectIdentifier::from_slice(self.oid_components)
+	}
+
+	fn write_params(&self, writer: &mut yasna::DERWriterSeq) {
+		match self.params {
+			SignatureAlgorithmParams::None => (),
+			SignatureAlgorithmParams::Null => {
+				writer.next().write_null();
+			},
+		}
+	}
+	
+	/// Writes the algorithm identifier as it appears inside a signature
+	pub(crate) fn write_alg_ident(&self, writer: DERWriter) {
+		writer.write_sequence(|writer| {
+			writer.next().write_oid(&self.alg_ident_oid());
+			self.write_params(writer);
+		});
 	}
 }
 
@@ -518,28 +540,6 @@ pub(crate) mod algo {
 		key: &key_alg::ML_DSA_87,
 		signature: &sig_alg::ML_DSA_87,
 	};
-}
-
-// Signature algorithm IDs as per https://tools.ietf.org/html/rfc4055
-impl SignatureAlgorithm {
-	fn alg_ident_oid(&self) -> ObjectIdentifier {
-		ObjectIdentifier::from_slice(self.oid_components)
-	}
-	fn write_params(&self, writer: &mut yasna::DERWriterSeq) {
-		match self.params {
-			SignatureAlgorithmParams::None => (),
-			SignatureAlgorithmParams::Null => {
-				writer.next().write_null();
-			},
-		}
-	}
-	/// Writes the algorithm identifier as it appears inside a signature
-	pub(crate) fn write_alg_ident(&self, writer: DERWriter) {
-		writer.write_sequence(|writer| {
-			writer.next().write_oid(&self.alg_ident_oid());
-			self.write_params(writer);
-		});
-	}
 }
 
 #[cfg(feature = "crypto")]
