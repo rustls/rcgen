@@ -670,8 +670,8 @@ mod tests {
 				assert!(alg_i != alg_j || hash(alg_i) == hash(alg_j));
 			}
 		}
-		for alg_i in KeyPairAlgorithm::iter() {
-			for alg_j in KeyPairAlgorithm::iter() {
+		for alg_i in KeyPairAlgorithm::ALGORITHMS.iter() {
+			for alg_j in KeyPairAlgorithm::ALGORITHMS.iter() {
 				assert!(alg_i != alg_j || hash(alg_i) == hash(alg_j));
 			}
 		}
