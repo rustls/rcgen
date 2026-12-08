@@ -213,25 +213,10 @@ impl SignatureAlgorithm {
 	/// The supported signature algorithm identified by `oid`, if any
 	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	pub(crate) fn from_oid(oid: &[u64]) -> Option<&'static Self> {
-		Self::iter().find(|alg| alg.oid_components == oid).copied()
-	}
-
-	#[cfg(any(all(feature = "crypto",feature = "x509-parser"), test))]
-	pub(crate) fn iter() -> std::slice::Iter<'static, &'static SignatureAlgorithm> {
-		use sig_alg::*;
-		const ALGORITHMS: &[&SignatureAlgorithm] = &[
-			&RSA_PKCS1_SHA256,
-			&RSA_PKCS1_SHA384,
-			&RSA_PKCS1_SHA512,
-			&ECDSA_SHA256,
-			&ECDSA_SHA384,
-			&ECDSA_SHA512,
-			&ED25519,
-			&ML_DSA_44,
-			&ML_DSA_65,
-			&ML_DSA_87,
-		];
-		ALGORITHMS.iter()
+		Self::ALGORITHMS
+			.iter()
+			.find(|alg| alg.oid_components == oid)
+			.copied()
 	}
 
 	/// Writes the algorithm identifier as it appears inside a signature
@@ -250,6 +235,20 @@ impl SignatureAlgorithm {
 	fn alg_ident_oid(&self) -> ObjectIdentifier {
 		ObjectIdentifier::from_slice(self.oid_components)
 	}
+
+	#[cfg(any(all(feature = "crypto", feature = "x509-parser"), test))]
+	pub(crate) const ALGORITHMS: &[&SignatureAlgorithm] = &[
+		&sig_alg::RSA_PKCS1_SHA256,
+		&sig_alg::RSA_PKCS1_SHA384,
+		&sig_alg::RSA_PKCS1_SHA512,
+		&sig_alg::ECDSA_SHA256,
+		&sig_alg::ECDSA_SHA384,
+		&sig_alg::ECDSA_SHA512,
+		&sig_alg::ED25519,
+		&sig_alg::ML_DSA_44,
+		&sig_alg::ML_DSA_65,
+		&sig_alg::ML_DSA_87,
+	];
 }
 
 /// The list of supported signature algorithms

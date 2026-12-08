@@ -641,8 +641,8 @@ mod tests {
 		// TODO unify this with test_key_params_mismatch.
 		// Note that that test doesn't have a full list of signature
 		// algorithms, as it has no access to the iter function.
-		for (i, alg_i) in SignatureAlgorithm::iter().enumerate() {
-			for (j, alg_j) in SignatureAlgorithm::iter().enumerate() {
+		for (i, alg_i) in SignatureAlgorithm::ALGORITHMS.iter().enumerate() {
+			for (j, alg_j) in SignatureAlgorithm::ALGORITHMS.iter().enumerate() {
 				assert_eq!(
 					alg_i == alg_j,
 					i == j,
@@ -660,8 +660,8 @@ mod tests {
 			hasher.finish()
 		}
 
-		for alg_i in SignatureAlgorithm::iter() {
-			for alg_j in SignatureAlgorithm::iter() {
+		for alg_i in SignatureAlgorithm::ALGORITHMS.iter() {
+			for alg_j in SignatureAlgorithm::ALGORITHMS.iter() {
 				assert!(alg_i != alg_j || hash(alg_i) == hash(alg_j));
 			}
 		}
