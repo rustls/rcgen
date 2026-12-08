@@ -61,7 +61,7 @@ impl KeyPair {
 	) -> Result<(Self, PrivateKeyDer<'static>), Error> {
 		let rng = &SystemRandom::new();
 
-		match signing_alg(alg)? {
+		match alg.signing_alg()? {
 			SignAlgo::EcDsa(sign_alg) => {
 				let key_pair_doc = EcdsaKeyPair::generate_pkcs8(sign_alg, rng)._err()?;
 				Ok((
@@ -120,7 +120,7 @@ impl KeyPair {
 		alg: &'static KeyPairAlgorithm,
 		key_size: RsaKeySize,
 	) -> Result<(Self, PrivateKeyDer<'static>), Error> {
-		match signing_alg(alg)? {
+		match alg.signing_alg()? {
 			SignAlgo::Rsa(sign_alg) => {
 				let key_size = match key_size {
 					RsaKeySize::_2048 => KeySize::Rsa2048,
@@ -202,7 +202,7 @@ impl KeyPair {
 		let rng = &SystemRandom::new();
 		let serialized_der = pkcs8.secret_pkcs8_der();
 
-		let kind = match signing_alg(alg)? {
+		let kind = match alg.signing_alg()? {
 			SignAlgo::EdDsa(_) => {
 				KeyPairKind::Ed(Ed25519KeyPair::from_pkcs8_maybe_unchecked(serialized_der)._err()?)
 			},
@@ -280,7 +280,7 @@ impl KeyPair {
 
 			let serialized_der = key.secret_der();
 
-			let kind = match signing_alg(alg)? {
+			let kind = match alg.signing_alg()? {
 				SignAlgo::EdDsa(_) => KeyPairKind::Ed(
 					Ed25519KeyPair::from_pkcs8_maybe_unchecked(serialized_der)._err()?,
 				),
@@ -698,17 +698,8 @@ impl fmt::Debug for KeyPairKind {
 	}
 }
 
-/// The backend primitive implementing `alg`, or an error if the backend doesn't support it
 #[cfg(feature = "crypto")]
-fn signing_alg(alg: &KeyPairAlgorithm) -> Result<SignAlgo, Error> {
-	SUPPORTED_ALGORITHMS
-		.iter()
-		.find_map(|(supported, sign_alg)| (*supported == alg).then_some(*sign_alg))
-		.ok_or(Error::KeyPairAlgorithmUnavailable)
-}
-
-#[cfg(feature = "crypto")]
-const SUPPORTED_ALGORITHMS: &[(&KeyPairAlgorithm, SignAlgo)] = &[
+pub(crate) const SUPPORTED_ALGORITHMS: &[(&KeyPairAlgorithm, SignAlgo)] = &[
 	(
 		&RSA_PKCS1_SHA256,
 		SignAlgo::Rsa(&signature::RSA_PKCS1_SHA256),

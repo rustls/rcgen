@@ -7,8 +7,10 @@ use yasna::models::ObjectIdentifier;
 use yasna::DERWriter;
 
 #[cfg(feature = "crypto")]
+use crate::key_pair::SUPPORTED_ALGORITHMS;
+#[cfg(feature = "crypto")]
 use crate::ring_like::signature::{EcdsaSigningAlgorithm, EdDSAParameters, RsaEncoding};
-#[cfg(feature = "x509-parser")]
+#[cfg(any(feature = "crypto", feature = "x509-parser"))]
 use crate::Error;
 
 #[cfg(feature = "crypto")]
@@ -393,6 +395,15 @@ pub struct KeyPairAlgorithm {
 }
 
 impl KeyPairAlgorithm {
+	/// The backend primitive implementing `alg`, or an error if the backend doesn't support it
+	#[cfg(feature = "crypto")]
+	pub(crate) fn signing_alg(&self) -> Result<SignAlgo, Error> {
+		SUPPORTED_ALGORITHMS
+			.iter()
+			.find_map(|(supported, sign_alg)| (*supported == self).then_some(*sign_alg))
+			.ok_or(Error::KeyPairAlgorithmUnavailable)
+	}
+
 	#[cfg(test)]
 	pub(crate) fn iter() -> std::slice::Iter<'static, &'static KeyPairAlgorithm> {
 		use algo::*;
