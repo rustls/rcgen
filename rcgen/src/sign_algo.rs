@@ -238,17 +238,13 @@ impl SignatureAlgorithm {
 	pub(crate) fn write_alg_ident(&self, writer: DERWriter) {
 		writer.write_sequence(|writer| {
 			writer.next().write_oid(&self.alg_ident_oid());
-			self.write_params(writer);
+			match self.params {
+				SignatureAlgorithmParams::None => (),
+				SignatureAlgorithmParams::Null => {
+					writer.next().write_null();
+				},
+			}
 		});
-	}
-
-	fn write_params(&self, writer: &mut yasna::DERWriterSeq) {
-		match self.params {
-			SignatureAlgorithmParams::None => (),
-			SignatureAlgorithmParams::Null => {
-				writer.next().write_null();
-			},
-		}
 	}
 
 	fn alg_ident_oid(&self) -> ObjectIdentifier {
