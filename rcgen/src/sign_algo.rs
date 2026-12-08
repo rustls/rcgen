@@ -210,7 +210,13 @@ impl Hash for SignatureAlgorithm {
 }
 
 impl SignatureAlgorithm {
-	#[cfg(any(all(feature = "crypto", feature = "x509-parser"), test))]
+	/// The supported signature algorithm identified by `oid`, if any
+	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+	pub(crate) fn from_oid(oid: &[u64]) -> Option<&'static Self> {
+		Self::iter().find(|alg| alg.oid_components == oid).copied()
+	}
+
+	#[cfg(any(all(feature = "crypto",feature = "x509-parser"), test))]
 	pub(crate) fn iter() -> std::slice::Iter<'static, &'static SignatureAlgorithm> {
 		use sig_alg::*;
 		const ALGORITHMS: &[&SignatureAlgorithm] = &[
@@ -228,14 +234,12 @@ impl SignatureAlgorithm {
 		ALGORITHMS.iter()
 	}
 
-	/// The supported signature algorithm identified by `oid`, if any
-	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
-	pub(crate) fn from_oid(oid: &[u64]) -> Option<&'static Self> {
-		Self::iter().find(|alg| alg.oid_components == oid).copied()
-	}
-
-	fn alg_ident_oid(&self) -> ObjectIdentifier {
-		ObjectIdentifier::from_slice(self.oid_components)
+	/// Writes the algorithm identifier as it appears inside a signature
+	pub(crate) fn write_alg_ident(&self, writer: DERWriter) {
+		writer.write_sequence(|writer| {
+			writer.next().write_oid(&self.alg_ident_oid());
+			self.write_params(writer);
+		});
 	}
 
 	fn write_params(&self, writer: &mut yasna::DERWriterSeq) {
@@ -246,13 +250,9 @@ impl SignatureAlgorithm {
 			},
 		}
 	}
-	
-	/// Writes the algorithm identifier as it appears inside a signature
-	pub(crate) fn write_alg_ident(&self, writer: DERWriter) {
-		writer.write_sequence(|writer| {
-			writer.next().write_oid(&self.alg_ident_oid());
-			self.write_params(writer);
-		});
+
+	fn alg_ident_oid(&self) -> ObjectIdentifier {
+		ObjectIdentifier::from_slice(self.oid_components)
 	}
 }
 
