@@ -108,7 +108,7 @@ impl CertificateSigningRequestParams {
 			subject_public_key: info.subject_pki.subject_public_key.data.to_vec(),
 		};
 		// x509-parser verifies RSA and Ed25519 signatures without checking the SPKI algorithm
-		if !sig_alg.suits_key(public_key.alg) {
+		if sig_alg.family != public_key.alg.family {
 			return Err(Error::SignatureAlgorithmMismatch);
 		}
 

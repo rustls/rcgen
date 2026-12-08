@@ -592,7 +592,7 @@ pub(crate) fn sign_der(
 	key: &impl SigningKey,
 	f: impl FnOnce(&mut DERWriterSeq<'_>) -> Result<(), Error>,
 ) -> Result<Vec<u8>, Error> {
-	if !key.algorithm().suits_key(key.key_algorithm()) {
+	if key.algorithm().family != key.key_algorithm().family {
 		return Err(Error::SignatureAlgorithmMismatch);
 	}
 
