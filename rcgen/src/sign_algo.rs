@@ -248,7 +248,7 @@ impl Hash for SignatureAlgorithm {
 	}
 }
 impl SignatureAlgorithm {
-	#[cfg(any(feature = "x509-parser", test))]
+	#[cfg(any(all(feature = "crypto", feature = "x509-parser"), test))]
 	pub(crate) fn iter() -> std::slice::Iter<'static, &'static SignatureAlgorithm> {
 		use sig_alg::*;
 		static ALGORITHMS: &[&SignatureAlgorithm] = &[
@@ -267,7 +267,7 @@ impl SignatureAlgorithm {
 	}
 
 	/// The supported signature algorithm identified by `oid`, if any
-	#[cfg(feature = "x509-parser")]
+	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
 	pub(crate) fn from_oid(oid: &[u64]) -> Option<&'static Self> {
 		Self::iter().find(|alg| alg.oid_components == oid).copied()
 	}

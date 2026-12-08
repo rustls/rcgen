@@ -516,26 +516,24 @@ pub fn date_time_ymd(year: i32, month: u8, day: u8) -> OffsetDateTime {
 	primitive_dt.assume_utc()
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "crypto"))]
 mod tests {
 	#[cfg(feature = "x509-parser")]
 	use std::net::Ipv4Addr;
 
 	#[cfg(feature = "x509-parser")]
 	use pki_types::pem::PemObject;
-	#[cfg(feature = "crypto")]
 	use x509_parser::oid_registry::OID_X509_EXT_BASIC_CONSTRAINTS;
 
 	#[cfg(feature = "pem")]
 	use super::*;
 	#[cfg(feature = "x509-parser")]
 	use crate::DnValue;
-	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+	#[cfg(feature = "x509-parser")]
 	use crate::GeneralSubtree;
-	#[cfg(feature = "crypto")]
 	use crate::{KeyPair, PathLenConstraint};
 
-	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+	#[cfg(feature = "x509-parser")]
 	#[test]
 	fn subject_extension_presence_matches_in_certificates_and_csrs() {
 		use x509_parser::extensions::ParsedExtension;
@@ -590,7 +588,7 @@ mod tests {
 		}
 	}
 
-	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+	#[cfg(feature = "x509-parser")]
 	#[test]
 	fn name_constraints_preserve_each_nonempty_subtree_list() {
 		let (key, _) = KeyPair::generate().unwrap();
@@ -636,7 +634,7 @@ mod tests {
 		}
 	}
 
-	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+	#[cfg(feature = "x509-parser")]
 	#[test]
 	fn basic_constraints_absent_for_no_ca() {
 		let params = CertificateParams::default();
@@ -659,7 +657,6 @@ mod tests {
 			)));
 	}
 
-	#[cfg(feature = "crypto")]
 	#[test]
 	fn test_with_key_usages() {
 		let params = CertificateParams {
@@ -704,7 +701,6 @@ mod tests {
 		assert!(found);
 	}
 
-	#[cfg(feature = "crypto")]
 	#[test]
 	fn test_explicit_no_ca() {
 		let params = CertificateParams {
@@ -738,7 +734,6 @@ mod tests {
 		assert!(found);
 	}
 
-	#[cfg(feature = "crypto")]
 	#[test]
 	fn test_end_entity_subject_key_identifier() {
 		// RFC 5280 §4.2.1.2 describes the SKI as a SHOULD for end entity
@@ -760,7 +755,6 @@ mod tests {
 		assert_eq!(ski, params.key_identifier(&key_pair));
 	}
 
-	#[cfg(feature = "crypto")]
 	#[test]
 	fn test_with_key_usages_only() {
 		// The KeyUsage extension must be present even when it is the only
@@ -780,7 +774,6 @@ mod tests {
 		assert!(cert.key_usage().unwrap().is_some());
 	}
 
-	#[cfg(feature = "crypto")]
 	#[test]
 	fn test_with_crl_distribution_points_only() {
 		// The CRL distribution points extension must be present even when it
@@ -803,7 +796,6 @@ mod tests {
 		)));
 	}
 
-	#[cfg(feature = "crypto")]
 	#[test]
 	fn test_with_key_usages_decipheronly_only() {
 		let params = CertificateParams {
@@ -841,7 +833,6 @@ mod tests {
 		assert!(found);
 	}
 
-	#[cfg(feature = "crypto")]
 	#[test]
 	fn test_with_extended_key_usages_any() {
 		let params = CertificateParams {
@@ -862,7 +853,6 @@ mod tests {
 		assert!(extension.value.any);
 	}
 
-	#[cfg(feature = "crypto")]
 	#[test]
 	fn test_with_extended_key_usages_other() {
 		use x509_parser::der_parser::asn1_rs::Oid;
