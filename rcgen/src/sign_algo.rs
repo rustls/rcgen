@@ -377,26 +377,6 @@ impl KeyPairAlgorithm {
 			.ok_or(Error::KeyPairAlgorithmUnavailable)
 	}
 
-	#[cfg(test)]
-	pub(crate) fn iter() -> std::slice::Iter<'static, &'static KeyPairAlgorithm> {
-		use algo::*;
-		const ALGORITHMS: &[&KeyPairAlgorithm] = &[
-			&RSA_PKCS1_SHA256,
-			&RSA_PKCS1_SHA384,
-			&RSA_PKCS1_SHA512,
-			&ECDSA_P256_SHA256,
-			&ECDSA_P384_SHA384,
-			&ECDSA_P521_SHA256,
-			&ECDSA_P521_SHA384,
-			&ECDSA_P521_SHA512,
-			&ED25519,
-			&ML_DSA_44,
-			&ML_DSA_65,
-			&ML_DSA_87,
-		];
-		ALGORITHMS.iter()
-	}
-
 	/// The algorithm of the key
 	pub fn key_algorithm(&self) -> &'static PublicKeyAlgorithm {
 		self.key
@@ -406,6 +386,22 @@ impl KeyPairAlgorithm {
 	pub fn signature_algorithm(&self) -> &'static SignatureAlgorithm {
 		self.signature
 	}
+
+	#[cfg(test)]
+	pub(crate) const ALGORITHMS: &[&KeyPairAlgorithm] = &[
+		&algo::RSA_PKCS1_SHA256,
+		&algo::RSA_PKCS1_SHA384,
+		&algo::RSA_PKCS1_SHA512,
+		&algo::ECDSA_P256_SHA256,
+		&algo::ECDSA_P384_SHA384,
+		&algo::ECDSA_P521_SHA256,
+		&algo::ECDSA_P521_SHA384,
+		&algo::ECDSA_P521_SHA512,
+		&algo::ED25519,
+		&algo::ML_DSA_44,
+		&algo::ML_DSA_65,
+		&algo::ML_DSA_87,
+	];
 }
 
 impl fmt::Debug for KeyPairAlgorithm {
