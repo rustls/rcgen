@@ -708,7 +708,7 @@ fn signing_alg(alg: &KeyPairAlgorithm) -> Result<SignAlgo, Error> {
 }
 
 #[cfg(feature = "crypto")]
-static SUPPORTED_ALGORITHMS: &[(&KeyPairAlgorithm, SignAlgo)] = &[
+const SUPPORTED_ALGORITHMS: &[(&KeyPairAlgorithm, SignAlgo)] = &[
 	(
 		&RSA_PKCS1_SHA256,
 		SignAlgo::Rsa(&signature::RSA_PKCS1_SHA256),
