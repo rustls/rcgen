@@ -18,7 +18,6 @@ pem = { workspace = true, optional = true }
 pki-types = { workspace = true }
 rcgen = { path = "../rcgen", default-features = false, features = ["pem", "x509-parser"] }
 ring = { workspace = true }
-rustls-webpki = { workspace = true }
 time = { workspace = true }
 x509-parser = { workspace = true, features = ["verify"], optional = true }
 yasna = { workspace = true }
@@ -27,6 +26,7 @@ yasna = { workspace = true }
 pki-types = { workspace = true }
 botan = { workspace = true }
 ring = { workspace = true }
+rustls-webpki = { workspace = true }
 
 [target."cfg(unix)".dev-dependencies]
 openssl = { workspace = true }
