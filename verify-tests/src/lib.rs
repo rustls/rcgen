@@ -2,8 +2,8 @@ use pki_types::PrivateKeyDer;
 use rcgen::{
 	BasicConstraints, Certificate, CertificateParams, CertificateRevocationList,
 	CertificateRevocationListParams, CrlDistributionPoint, CrlIssuingDistributionPoint, CrlScope,
-	DnType, Issuer, KeyIdMethod, KeyPair, KeyUsagePurpose, PathLenConstraint, RevocationReason,
-	RevokedCertParams, SerialNumber,
+	CryptoProvider, DnType, Issuer, KeyIdMethod, KeyPair, KeyUsagePurpose, PathLenConstraint,
+	RevocationReason, RevokedCertParams, SerialNumber,
 };
 use time::{Duration, OffsetDateTime};
 
@@ -89,7 +89,7 @@ pub fn test_crl() -> (
 		KeyUsagePurpose::DigitalSignature,
 		KeyUsagePurpose::CrlSign,
 	];
-	let issuer_cert = issuer.self_signed(&key_pair).unwrap();
+	let issuer_cert = issuer.self_signed(&key_pair, provider()).unwrap();
 	let ca = Issuer::new(issuer, key_pair);
 
 	let now = OffsetDateTime::now_utc();
@@ -112,7 +112,7 @@ pub fn test_crl() -> (
 	params.issuing_distribution_point = Some(dp);
 	params.revoked_certs = vec![revoked_cert];
 
-	let crl = params.signed_by(&ca).unwrap();
+	let crl = params.signed_by(&ca, provider()).unwrap();
 	(params, crl, issuer_cert)
 }
 
@@ -128,5 +128,13 @@ pub fn cert_with_crl_dps() -> Vec<u8> {
 		CrlDistributionPoint::new(vec!["ldap://example.com/crl.der".to_string()]).unwrap(),
 	];
 
-	params.self_signed(&key_pair).unwrap().der().to_vec()
+	params
+		.self_signed(&key_pair, provider())
+		.unwrap()
+		.der()
+		.to_vec()
+}
+
+pub fn provider() -> &'static dyn CryptoProvider {
+	rcgen::crypto::aws_lc_rs::default_provider()
 }

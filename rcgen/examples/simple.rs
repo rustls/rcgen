@@ -6,6 +6,7 @@ use rcgen::{
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+	let provider = rcgen::crypto::aws_lc_rs::default_provider();
 	let mut params: CertificateParams = Default::default();
 	params.not_before = date_time_ymd(1975, 1, 1);
 	params.not_after = date_time_ymd(4096, 1, 1);
@@ -22,7 +23,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 	];
 
 	let (key_pair, key_der) = KeyPair::generate()?;
-	let cert = params.self_signed(&key_pair)?;
+	let cert = params.self_signed(&key_pair, provider)?;
 
 	let pem_serialized = cert.pem();
 	let pem = pem::parse(&pem_serialized)?;
