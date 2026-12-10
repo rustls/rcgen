@@ -1,8 +1,6 @@
 use std::fmt::Debug;
 use std::iter;
 use std::net::IpAddr;
-#[cfg(all(feature = "crypto", feature = "x509-parser"))]
-use std::net::{Ipv4Addr, Ipv6Addr};
 use std::str::FromStr;
 
 use yasna::models::ObjectIdentifier;
@@ -201,14 +199,13 @@ where
 	}
 }
 
-#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+#[cfg(all(feature = "x509-parser", any(test, feature = "crypto")))]
 fn ip_addr_from_octets(octets: &[u8]) -> Result<IpAddr, Error> {
-	if let Ok(ipv6_octets) = <&[u8; 16]>::try_from(octets) {
-		Ok(Ipv6Addr::from(*ipv6_octets).into())
-	} else if let Ok(ipv4_octets) = <&[u8; 4]>::try_from(octets) {
-		Ok(Ipv4Addr::from(*ipv4_octets).into())
-	} else {
-		Err(Error::InvalidIpAddressOctetLength(octets.len()))
+	match *octets {
+		[a, b, c, d] => Ok(IpAddr::from([a, b, c, d])),
+		_ => <[u8; 16]>::try_from(octets)
+			.map(IpAddr::from)
+			.map_err(|_| Error::InvalidIpAddressOctetLength(octets.len())),
 	}
 }
 
