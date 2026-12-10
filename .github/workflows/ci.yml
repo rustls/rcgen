@@ -48,6 +48,7 @@ jobs:
             # `fips` and `aws_lc_rs_unstable` cannot be used together, so avoid `--all-features`
             # rustls-cert-gen requires the aws_lc_rs feature
             - run: cargo clippy -p rcgen --no-default-features --all-targets
+            - run: cargo clippy -p rcgen --no-default-features --features pem,x509-parser --all-targets
             - run: cargo clippy --no-default-features --features aws_lc_rs,pem,x509-parser --all-targets
             - run: cargo clippy --no-default-features --features aws_lc_rs_unstable,pem,x509-parser --all-targets
             - run: cargo clippy --no-default-features --features aws_lc_rs --all-targets
@@ -68,6 +69,10 @@ jobs:
               uses: dtolnay/rust-toolchain@master
               with:
                   toolchain: ${{ matrix.toolchain }}
+            - name: cargo doc (provider API without a built-in backend)
+              run: cargo doc -p rcgen --no-default-features --features pem,x509-parser
+              env:
+                  RUSTDOCFLAGS: ${{ matrix.toolchain == 'nightly' && '-Dwarnings --cfg=rcgen_docsrs' || '-Dwarnings' }}
             - name: cargo doc (aws_lc_rs_unstable)
               run: cargo doc --features aws_lc_rs_unstable,pem,x509-parser --document-private-items
               env:
@@ -145,6 +150,8 @@ jobs:
               run: cargo test
             - name: Run the tests with x509-parser enabled
               run: cargo test --features x509-parser
+            - name: Run the tests with no built-in backend
+              run: cargo test -p rcgen --no-default-features --features pem,x509-parser
               # rustls-cert-gen requires the aws_lc_rs feature
             - name: Run the tests with no features enabled
               run: cargo test -p rcgen --no-default-features
