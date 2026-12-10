@@ -1037,6 +1037,77 @@ mod tests {
 	}
 }
 
+#[cfg(all(test, unix, feature = "x509-parser"))]
+mod external_signer_tests {
+	use openssl::hash::MessageDigest;
+	use openssl::pkey::{PKey, Private};
+	use openssl::rsa::Rsa;
+	use openssl::sign::Signer;
+	use openssl::x509::{X509VerifyResult, X509};
+	use x509_parser::extensions::ParsedExtension;
+
+	use super::*;
+	use crate::{key_alg, sig_alg, PublicKeyAlgorithm, SignatureAlgorithm, SubjectPublicKeyInfo};
+
+	#[test]
+	fn issue_from_der() {
+		let key = PKey::private_key_from_pem(CA_KEY_PEM.as_bytes()).unwrap();
+		let signer = ExternalSigner {
+			public_key: key.rsa().unwrap().public_key_to_der_pkcs1().unwrap(),
+			key,
+		};
+		let ca = X509::from_pem(CA_CERT_PEM.as_bytes()).unwrap();
+		let issuer = Issuer::from_ca_cert_der(&ca.to_der().unwrap().into(), signer).unwrap();
+		let leaf_key = PKey::from_rsa(Rsa::generate(2048).unwrap()).unwrap();
+		let spki = SubjectPublicKeyInfo::from_der(&leaf_key.public_key_to_der().unwrap()).unwrap();
+		let params = CertificateParams {
+			serial_number: Some(1.into()),
+			key_identifier_method: KeyIdMethod::PreSpecified(vec![1; 20]),
+			use_authority_key_identifier_extension: true,
+			..CertificateParams::default()
+		};
+		let leaf = params.signed_by(&spki, &issuer).unwrap();
+
+		let (_, parsed) = x509_parser::parse_x509_certificate(leaf.der()).unwrap();
+		assert!(parsed.iter_extensions().any(|ext| matches!(
+			ext.parsed_extension(),
+			ParsedExtension::AuthorityKeyIdentifier(aki) if aki.key_identifier.is_some()
+		)));
+
+		let leaf = X509::from_der(leaf.der()).unwrap();
+		assert_eq!(ca.issued(&leaf), X509VerifyResult::OK);
+		assert!(leaf.verify(&ca.public_key().unwrap()).unwrap());
+		assert!(leaf.public_key().unwrap().public_eq(&leaf_key));
+	}
+
+	struct ExternalSigner {
+		key: PKey<Private>,
+		public_key: Vec<u8>,
+	}
+
+	impl PublicKeyData for ExternalSigner {
+		fn der_bytes(&self) -> &[u8] {
+			&self.public_key
+		}
+
+		fn key_algorithm(&self) -> &'static PublicKeyAlgorithm {
+			&key_alg::RSA
+		}
+	}
+
+	impl SigningKey for ExternalSigner {
+		fn sign(&self, msg: &[u8]) -> Result<Vec<u8>, Error> {
+			let mut signer = Signer::new(MessageDigest::sha256(), &self.key).unwrap();
+			signer.update(msg).unwrap();
+			Ok(signer.sign_to_vec().unwrap())
+		}
+
+		fn algorithm(&self) -> &'static SignatureAlgorithm {
+			&sig_alg::RSA_PKCS1_SHA256
+		}
+	}
+}
+
 #[cfg(all(test, feature = "x509-parser"))]
 pub(crate) const CA_CERT_PEM: &str = r#"-----BEGIN CERTIFICATE-----
 MIIFDTCCAvWgAwIBAgIUVuDfDt/BUVfObGOHsM+L5/qPZfIwDQYJKoZIhvcNAQEL
@@ -1069,7 +1140,7 @@ L2Fl4tgIQ5tyaTpu9gpJZvPU0VZ/j+1Jdk1c9PJ6xhCjof4nzI9YsLbI8lPtu8K/
 Ng==
 -----END CERTIFICATE-----"#;
 
-#[cfg(all(test, feature = "crypto", feature = "x509-parser"))]
+#[cfg(all(test, feature = "x509-parser", any(unix, feature = "crypto")))]
 const CA_KEY_PEM: &str = r#"-----BEGIN PRIVATE KEY-----
 MIIJQQIBADANBgkqhkiG9w0BAQEFAASCCSswggknAgEAAoICAQCl8mbL+2cHpPcn
 OeCF1owpDMFOHgzM/VMNOlhExYWbWrsA6OLrAnmCWv+8fEWWxnCPfbP7zjB4yHVc
