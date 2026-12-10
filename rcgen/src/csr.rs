@@ -61,9 +61,9 @@ impl CertificateSigningRequestParams {
 	///
 	/// See [`from_der`](Self::from_der) for more details.
 	#[cfg(all(feature = "pem", feature = "crypto", feature = "x509-parser"))]
-	pub fn from_pem(pem_str: &str) -> Result<Self, Error> {
+	pub fn from_pem(pem_str: &str, provider: &dyn CryptoProvider) -> Result<Self, Error> {
 		let csr = pem::parse(pem_str).map_err(|_| Error::CouldNotParseCertificationRequest)?;
-		Self::from_der(&csr.contents().into())
+		Self::from_der(&csr.contents().into(), provider)
 	}
 
 	/// Parse and verify a certificate signing request from DER-encoded bytes
@@ -84,7 +84,10 @@ impl CertificateSigningRequestParams {
 	///
 	/// [`PemObject`]: pki_types::pem::PemObject
 	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
-	pub fn from_der(csr: &CertificateSigningRequestDer<'_>) -> Result<Self, Error> {
+	pub fn from_der(
+		csr: &CertificateSigningRequestDer<'_>,
+		provider: &dyn CryptoProvider,
+	) -> Result<Self, Error> {
 		use x509_parser::prelude::FromDer;
 
 		let csr = x509_parser::certification_request::X509CertificationRequest::from_der(csr)
@@ -99,19 +102,27 @@ impl CertificateSigningRequestParams {
 		let sig_alg = SignatureAlgorithm::from_oid(&sig_alg_oid)
 			.ok_or(Error::UnsupportedSignatureAlgorithm)?;
 
-		csr.verify_signature()
-			.map_err(|_| Error::InvalidCertificationRequestSignature)?;
-
 		let info = &csr.certification_request_info;
 
 		let public_key = SubjectPublicKeyInfo {
 			alg: PublicKeyAlgorithm::from_alg_id(&info.subject_pki.algorithm)?,
 			subject_public_key: info.subject_pki.subject_public_key.data.to_vec(),
 		};
-		// x509-parser verifies RSA and Ed25519 signatures without checking the SPKI algorithm
 		if sig_alg.family != public_key.alg.family {
 			return Err(Error::SignatureAlgorithmMismatch);
 		}
+
+		provider
+			.verify(
+				info.raw,
+				csr.signature_value.data.as_ref(),
+				&public_key,
+				sig_alg,
+			)
+			.map_err(|error| match error {
+				Error::UnsupportedSignatureAlgorithm => error,
+				_ => Error::InvalidCertificationRequestSignature,
+			})?;
 
 		let mut params = CertificateParams {
 			distinguished_name: DistinguishedName::from_name(&info.subject)?,
@@ -208,7 +219,7 @@ mod tests {
 	use x509_parser::prelude::{FromDer, ParsedExtension};
 
 	use crate::{
-		BasicConstraints, CertificateParams, CertificateSigningRequestParams,
+		test_provider, BasicConstraints, CertificateParams, CertificateSigningRequestParams,
 		ExtendedKeyUsagePurpose, KeyPair, KeyUsagePurpose, PathLenConstraint,
 	};
 
@@ -277,7 +288,7 @@ mod tests {
 		};
 		let (key_pair, _) = KeyPair::generate().unwrap();
 		let csr = params.serialize_request(&key_pair).unwrap();
-		let csr_de = CertificateSigningRequestParams::from_der(csr.der()).unwrap();
+		let csr_de = CertificateSigningRequestParams::from_der(csr.der(), test_provider()).unwrap();
 
 		assert_eq!(csr_de.params.basic_constraints, params.basic_constraints);
 	}
@@ -321,7 +332,7 @@ mod tests {
 		});
 
 		assert_eq!(
-			CertificateSigningRequestParams::from_der(&csr.into()).unwrap_err(),
+			CertificateSigningRequestParams::from_der(&csr.into(), test_provider()).unwrap_err(),
 			Error::SignatureAlgorithmMismatch
 		);
 	}
