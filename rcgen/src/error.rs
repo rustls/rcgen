@@ -10,6 +10,8 @@ pub enum Error {
 	CouldNotParseCertificationRequest,
 	/// The given key pair couldn't be parsed
 	CouldNotParseKeyPair,
+	/// A cryptography provider failed an operation.
+	CryptoProviderError(String),
 	/// The CSR signature is invalid
 	#[cfg(feature = "x509-parser")]
 	InvalidCertificationRequestSignature,
@@ -28,9 +30,11 @@ pub enum Error {
 	UnsupportedExtension,
 	/// The requested signature algorithm is not supported
 	UnsupportedSignatureAlgorithm,
+	/// A signature failed cryptographic verification.
+	SignatureVerificationFailed,
 	/// The public key algorithm is not supported
 	UnsupportedPublicKeyAlgorithm,
-	/// The enabled cryptographic backend can't generate or load keys for the key pair algorithm
+	/// The crypto provider can't generate or load keys for the key pair algorithm
 	KeyPairAlgorithmUnavailable,
 	/// The signature algorithm can't be used with the signing key's algorithm
 	SignatureAlgorithmMismatch,
@@ -57,9 +61,6 @@ pub enum Error {
 	EmptyCrlDistributionPointUris,
 	/// Two extensions have the same OID.
 	DuplicateExtension(String),
-	#[cfg(not(feature = "crypto"))]
-	/// Missing serial number
-	MissingSerialNumber,
 	/// X509 parsing error
 	#[cfg(feature = "x509-parser")]
 	X509(String),
@@ -76,6 +77,7 @@ impl fmt::Display for Error {
 				request"
 			)?,
 			CouldNotParseKeyPair => write!(f, "Could not parse key pair")?,
+			CryptoProviderError(e) => write!(f, "Cryptography provider error: {e}")?,
 			#[cfg(feature = "x509-parser")]
 			InvalidCertificationRequestSignature => write!(f, "Invalid CSR signature")?,
 			#[cfg(feature = "x509-parser")]
@@ -94,6 +96,7 @@ impl fmt::Display for Error {
 				"The requested signature algorithm \
 				is not supported"
 			)?,
+			SignatureVerificationFailed => write!(f, "Signature verification failed")?,
 			UnsupportedPublicKeyAlgorithm => write!(
 				f,
 				"The public key algorithm \
@@ -102,7 +105,7 @@ impl fmt::Display for Error {
 			KeyPairAlgorithmUnavailable => write!(
 				f,
 				"The key pair algorithm is not \
-				available with the enabled cryptographic backend"
+				available with the crypto provider"
 			)?,
 			SignatureAlgorithmMismatch => write!(
 				f,
@@ -133,8 +136,6 @@ impl fmt::Display for Error {
 			DuplicateExtension(oid) => {
 				write!(f, "Extensions must have unique OIDs (duplicate {oid})")?
 			},
-			#[cfg(not(feature = "crypto"))]
-			MissingSerialNumber => write!(f, "A serial number must be specified")?,
 			#[cfg(feature = "x509-parser")]
 			X509(e) => write!(f, "X.509 parsing error: {e}")?,
 		};
@@ -178,7 +179,12 @@ impl fmt::Display for InvalidAsn1String {
 ///
 /// We use this trait to avoid leaking external error types into the public API
 /// through a `From<x> for Error` implementation.
-#[cfg(any(feature = "crypto", feature = "pem"))]
+#[cfg(any(
+	feature = "pem",
+	feature = "ring",
+	feature = "aws_lc_rs",
+	feature = "fips"
+))]
 pub(crate) trait ExternalError<T>: Sized {
 	fn _err(self) -> Result<T, Error>;
 }

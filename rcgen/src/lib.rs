@@ -15,15 +15,20 @@ a key pair to call [`CertificateParams::signed_by()`] or [`CertificateParams::se
 
 ```
 use rcgen::{generate_simple_self_signed, CertifiedKey, serialize_private_key_pem};
+# #[cfg(feature = "aws_lc_rs")]
 # fn main () {
+let provider = rcgen::crypto::aws_lc_rs::default_provider();
 // Generate a certificate that's valid for "localhost" and "hello.world.example"
 let subject_alt_names = vec!["hello.world.example".to_string(),
 	"localhost".to_string()];
 
-let (CertifiedKey { cert, signing_key }, private_key) = generate_simple_self_signed(subject_alt_names).unwrap();
+let (CertifiedKey { cert, signing_key }, private_key) =
+	generate_simple_self_signed(subject_alt_names, provider).unwrap();
 println!("{}", cert.pem());
 println!("{}", serialize_private_key_pem(&private_key).unwrap());
 # }
+# #[cfg(not(feature = "aws_lc_rs"))]
+# fn main() {}
 ```"##
 )]
 #![forbid(unsafe_code)]
@@ -40,9 +45,7 @@ use std::ops::Deref;
 
 #[cfg(feature = "pem")]
 use pem::Pem;
-use pki_types::CertificateDer;
-#[cfg(feature = "crypto")]
-use pki_types::PrivateKeyDer;
+use pki_types::{CertificateDer, PrivateKeyDer};
 use time::{OffsetDateTime, Time};
 use yasna::models::{GeneralizedTime, UTCTime};
 use yasna::tags::{TAG_BMPSTRING, TAG_TELETEXSTRING, TAG_UNIVERSALSTRING};
@@ -56,6 +59,9 @@ pub use crl::{
 	CertificateRevocationList, CertificateRevocationListParams, CrlIssuingDistributionPoint,
 	CrlScope, RevocationReason, RevokedCertParams,
 };
+
+pub mod crypto;
+pub use crypto::{CryptoProvider, HashAlgorithm, HashOutput};
 
 mod csr;
 pub use csr::{CertificateSigningRequest, CertificateSigningRequestParams};
@@ -73,11 +79,7 @@ pub use extension::{
 mod key_pair;
 #[cfg(feature = "pem")]
 pub use key_pair::serialize_private_key_pem;
-#[cfg(feature = "crypto")]
-pub use key_pair::KeyPair;
-#[cfg(all(feature = "crypto", feature = "aws_lc_rs"))]
-pub use key_pair::RsaKeySize;
-pub use key_pair::{PublicKeyData, SigningKey, SubjectPublicKeyInfo};
+pub use key_pair::{KeyPair, PublicKeyData, RsaKeySize, SigningKey, SubjectPublicKeyInfo};
 
 mod sign_algo;
 pub use sign_algo::algo::*;
@@ -85,10 +87,16 @@ pub use sign_algo::{key_alg, sig_alg, KeyPairAlgorithm, PublicKeyAlgorithm, Sign
 
 mod oid;
 
-mod ring_like;
-
 pub mod string;
 use string::{BmpString, Ia5String, PrintableString, TeletexString, UniversalString};
+
+#[cfg(all(test, any(feature = "ring", feature = "aws_lc_rs", feature = "fips")))]
+pub(crate) fn test_provider() -> &'static dyn CryptoProvider {
+	#[cfg(any(feature = "aws_lc_rs", feature = "fips"))]
+	return crypto::aws_lc_rs::default_provider();
+	#[cfg(all(feature = "ring", not(any(feature = "aws_lc_rs", feature = "fips"))))]
+	return crypto::ring::default_provider();
+}
 
 /// Type-alias for the old name of [`Error`].
 #[deprecated(
@@ -114,7 +122,6 @@ this function fills in the other generation parameters with
 reasonable defaults and generates a self signed certificate
 and key pair as output.
 */
-#[cfg(feature = "crypto")]
 #[cfg_attr(
 	feature = "pem",
 	doc = r##"
@@ -122,25 +129,31 @@ and key pair as output.
 
 ```
 use rcgen::{generate_simple_self_signed, CertifiedKey, serialize_private_key_pem};
+# #[cfg(feature = "aws_lc_rs")]
 # fn main () {
+let provider = rcgen::crypto::aws_lc_rs::default_provider();
 // Generate a certificate that's valid for "localhost" and "hello.world.example"
 let subject_alt_names = vec!["hello.world.example".to_string(),
 	"localhost".to_string()];
 
-let (CertifiedKey { cert, signing_key }, private_key) = generate_simple_self_signed(subject_alt_names).unwrap();
+let (CertifiedKey { cert, signing_key }, private_key) =
+	generate_simple_self_signed(subject_alt_names, provider).unwrap();
 
 // The certificate is now valid for localhost and the domain "hello.world.example"
 println!("{}", cert.pem());
 println!("{}", serialize_private_key_pem(&private_key).unwrap());
 # }
+# #[cfg(not(feature = "aws_lc_rs"))]
+# fn main() {}
 ```
 "##
 )]
 pub fn generate_simple_self_signed(
 	subject_alt_names: impl Into<Vec<String>>,
+	provider: &dyn CryptoProvider,
 ) -> Result<(CertifiedKey<KeyPair>, PrivateKeyDer<'static>), Error> {
-	let (signing_key, private_key) = KeyPair::generate()?;
-	let cert = CertificateParams::new(subject_alt_names)?.self_signed(&signing_key)?;
+	let (signing_key, private_key) = KeyPair::generate(provider)?;
+	let cert = CertificateParams::new(subject_alt_names)?.self_signed(&signing_key, provider)?;
 	Ok((CertifiedKey { cert, signing_key }, private_key))
 }
 
@@ -153,9 +166,13 @@ pub struct CertifiedIssuer<'a, S> {
 
 impl<'a, S: SigningKey> CertifiedIssuer<'a, S> {
 	/// Create a new issuer from the given parameters and key, with a self-signed certificate.
-	pub fn self_signed(params: CertificateParams, signing_key: S) -> Result<Self, Error> {
+	pub fn self_signed(
+		params: CertificateParams,
+		signing_key: S,
+		provider: &dyn CryptoProvider,
+	) -> Result<Self, Error> {
 		Ok(Self {
-			certificate: params.self_signed(&signing_key)?,
+			certificate: params.self_signed(&signing_key, provider)?,
 			issuer: Issuer::new(params, signing_key),
 		})
 	}
@@ -165,9 +182,10 @@ impl<'a, S: SigningKey> CertifiedIssuer<'a, S> {
 		params: CertificateParams,
 		signing_key: S,
 		issuer: &Issuer<'_, impl SigningKey>,
+		provider: &dyn CryptoProvider,
 	) -> Result<Self, Error> {
 		Ok(Self {
-			certificate: params.signed_by(&signing_key, issuer)?,
+			certificate: params.signed_by(&signing_key, issuer, provider)?,
 			issuer: Issuer::new(params, signing_key),
 		})
 	}

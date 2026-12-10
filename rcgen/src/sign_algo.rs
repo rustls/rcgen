@@ -1,16 +1,10 @@
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
-#[cfg(feature = "aws_lc_rs")]
-use aws_lc_rs::signature::PqdsaSigningAlgorithm;
 use yasna::models::ObjectIdentifier;
 use yasna::DERWriter;
 
-#[cfg(feature = "crypto")]
-use crate::key_pair::SUPPORTED_ALGORITHMS;
-#[cfg(feature = "crypto")]
-use crate::ring_like::signature::{EcdsaSigningAlgorithm, EdDSAParameters, RsaEncoding};
-#[cfg(any(feature = "crypto", feature = "x509-parser"))]
+#[cfg(feature = "x509-parser")]
 use crate::Error;
 
 /// The algorithm of a public key, as identified in a `SubjectPublicKeyInfo`
@@ -127,7 +121,7 @@ pub mod key_alg {
 
 	/// ECDSA public keys on the P-521 curve, as per [RFC 5480](https://tools.ietf.org/html/rfc5480)
 	///
-	/// Signing with such a key is only supported with the `aws_lc_rs` backend.
+	/// Of the built-in providers, signing with such a key is only supported by `aws_lc_rs`.
 	pub const ECDSA_P521: PublicKeyAlgorithm = PublicKeyAlgorithm {
 		name: "ECDSA_P521",
 		family: KeyFamily::Ecdsa,
@@ -146,7 +140,7 @@ pub mod key_alg {
 
 	/// ML-DSA-44 public keys, as per [RFC 9881](https://www.rfc-editor.org/rfc/rfc9881)
 	///
-	/// Signing with such a key is only supported with the `aws_lc_rs` backend.
+	/// Of the built-in providers, signing with such a key is only supported by `aws_lc_rs`.
 	pub const ML_DSA_44: PublicKeyAlgorithm = PublicKeyAlgorithm {
 		name: "ML_DSA_44",
 		family: KeyFamily::MlDsa44,
@@ -156,7 +150,7 @@ pub mod key_alg {
 
 	/// ML-DSA-65 public keys, as per [RFC 9881](https://www.rfc-editor.org/rfc/rfc9881)
 	///
-	/// Signing with such a key is only supported with the `aws_lc_rs` backend.
+	/// Of the built-in providers, signing with such a key is only supported by `aws_lc_rs`.
 	pub const ML_DSA_65: PublicKeyAlgorithm = PublicKeyAlgorithm {
 		name: "ML_DSA_65",
 		family: KeyFamily::MlDsa65,
@@ -166,7 +160,7 @@ pub mod key_alg {
 
 	/// ML-DSA-87 public keys, as per [RFC 9881](https://www.rfc-editor.org/rfc/rfc9881)
 	///
-	/// Signing with such a key is only supported with the `aws_lc_rs` backend.
+	/// Of the built-in providers, signing with such a key is only supported by `aws_lc_rs`.
 	pub const ML_DSA_87: PublicKeyAlgorithm = PublicKeyAlgorithm {
 		name: "ML_DSA_87",
 		family: KeyFamily::MlDsa87,
@@ -208,7 +202,7 @@ impl Hash for SignatureAlgorithm {
 
 impl SignatureAlgorithm {
 	/// The supported signature algorithm identified by `oid`, if any
-	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+	#[cfg(feature = "x509-parser")]
 	pub(crate) fn from_oid(oid: &[u64]) -> Option<&'static Self> {
 		Self::ALGORITHMS
 			.iter()
@@ -233,7 +227,7 @@ impl SignatureAlgorithm {
 		ObjectIdentifier::from_slice(self.oid_components)
 	}
 
-	#[cfg(any(all(feature = "crypto", feature = "x509-parser"), test))]
+	#[cfg(any(feature = "x509-parser", test))]
 	pub(crate) const ALGORITHMS: &[&SignatureAlgorithm] = &[
 		&sig_alg::RSA_PKCS1_SHA256,
 		&sig_alg::RSA_PKCS1_SHA384,
@@ -346,7 +340,7 @@ pub mod sig_alg {
 /// key's `SubjectPublicKeyInfo` with the [`SignatureAlgorithm`] used by that
 /// key to produce signatures. It is used when generating or loading rcgen's
 /// built-in [`KeyPair`] implementation and selects the corresponding primitive
-/// from the configured cryptographic backend.
+/// from the selected [`CryptoProvider`].
 ///
 /// This type describes configurations known to [`KeyPair`], not every
 /// combination usable through the [`SigningKey`] interface. A custom
@@ -354,10 +348,11 @@ pub mod sig_alg {
 /// and may support compatible combinations for which rcgen defines no
 /// `KeyPairAlgorithm` constant.
 ///
-/// Availability depends on the enabled cryptographic backend and operation.
+/// Availability depends on the [`CryptoProvider`] and operation.
 /// The existence of a `KeyPairAlgorithm` value does not guarantee that the
-/// configured backend can generate or load such a key.
+/// provider can generate or load such a key.
 ///
+/// [`CryptoProvider`]: crate::CryptoProvider
 /// [`KeyPair`]: crate::KeyPair
 /// [`SigningKey`]: crate::SigningKey
 #[derive(Clone, Copy)]
@@ -368,15 +363,6 @@ pub struct KeyPairAlgorithm {
 }
 
 impl KeyPairAlgorithm {
-	/// The backend primitive implementing `alg`, or an error if the backend doesn't support it
-	#[cfg(feature = "crypto")]
-	pub(crate) fn signing_alg(&self) -> Result<SignAlgo, Error> {
-		SUPPORTED_ALGORITHMS
-			.iter()
-			.find_map(|(supported, sign_alg)| (*supported == self).then_some(*sign_alg))
-			.ok_or(Error::KeyPairAlgorithmUnavailable)
-	}
-
 	/// The algorithm of the key
 	pub fn key_algorithm(&self) -> &'static PublicKeyAlgorithm {
 		self.key
@@ -387,7 +373,6 @@ impl KeyPairAlgorithm {
 		self.signature
 	}
 
-	#[cfg(test)]
 	pub(crate) const ALGORITHMS: &[&KeyPairAlgorithm] = &[
 		&algo::RSA_PKCS1_SHA256,
 		&algo::RSA_PKCS1_SHA384,
@@ -468,7 +453,7 @@ pub(crate) mod algo {
 	///
 	/// Note that this algorithm is not widely supported, and is not supported in TLS 1.3.
 	///
-	/// Only supported with the `aws_lc_rs` backend.
+	/// Of the built-in providers, only supported by `aws_lc_rs`.
 	pub const ECDSA_P521_SHA256: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "ECDSA_P521_SHA256",
 		key: &key_alg::ECDSA_P521,
@@ -479,7 +464,7 @@ pub(crate) mod algo {
 	///
 	/// Note that this algorithm is not widely supported, and is not supported in TLS 1.3.
 	///
-	/// Only supported with the `aws_lc_rs` backend.
+	/// Of the built-in providers, only supported by `aws_lc_rs`.
 	pub const ECDSA_P521_SHA384: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "ECDSA_P521_SHA384",
 		key: &key_alg::ECDSA_P521,
@@ -488,7 +473,7 @@ pub(crate) mod algo {
 
 	/// ECDSA signing using the P-521 curves and SHA-512 hashing as per [RFC 5758](https://tools.ietf.org/html/rfc5758#section-3.2)
 	///
-	/// Only supported with the `aws_lc_rs` backend.
+	/// Of the built-in providers, only supported by `aws_lc_rs`.
 	pub const ECDSA_P521_SHA512: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "ECDSA_P521_SHA512",
 		key: &key_alg::ECDSA_P521,
@@ -504,7 +489,7 @@ pub(crate) mod algo {
 
 	/// ML-DSA-44 signing as per <https://www.ietf.org/archive/id/draft-ietf-lamps-dilithium-certificates-12.html#name-identifiers>.
 	///
-	/// Only supported with the `aws_lc_rs` backend.
+	/// Of the built-in providers, only supported by `aws_lc_rs`.
 	pub const ML_DSA_44: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "ML_DSA_44",
 		key: &key_alg::ML_DSA_44,
@@ -513,7 +498,7 @@ pub(crate) mod algo {
 
 	/// ML-DSA-65 signing as per <https://www.ietf.org/archive/id/draft-ietf-lamps-dilithium-certificates-12.html#name-identifiers>.
 	///
-	/// Only supported with the `aws_lc_rs` backend.
+	/// Of the built-in providers, only supported by `aws_lc_rs`.
 	pub const ML_DSA_65: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "ML_DSA_65",
 		key: &key_alg::ML_DSA_65,
@@ -522,22 +507,12 @@ pub(crate) mod algo {
 
 	/// ML-DSA-87 signing as per <https://www.ietf.org/archive/id/draft-ietf-lamps-dilithium-certificates-12.html#name-identifiers>.
 	///
-	/// Only supported with the `aws_lc_rs` backend.
+	/// Of the built-in providers, only supported by `aws_lc_rs`.
 	pub const ML_DSA_87: KeyPairAlgorithm = KeyPairAlgorithm {
 		name: "ML_DSA_87",
 		key: &key_alg::ML_DSA_87,
 		signature: &sig_alg::ML_DSA_87,
 	};
-}
-
-#[cfg(feature = "crypto")]
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum SignAlgo {
-	EcDsa(&'static EcdsaSigningAlgorithm),
-	EdDsa(&'static EdDSAParameters),
-	#[cfg(feature = "aws_lc_rs")]
-	PqDsa(&'static PqdsaSigningAlgorithm),
-	Rsa(&'static dyn RsaEncoding),
 }
 
 /// The kind of key an algorithm applies to
