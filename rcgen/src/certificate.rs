@@ -986,7 +986,59 @@ mod tests {
 
 		#[test]
 		fn load_ca_and_sign_cert() {
-			let ca_cert = r#"-----BEGIN CERTIFICATE-----
+			let ca_kp = KeyPair::from_pem(CA_KEY_PEM).unwrap();
+			let ca = Issuer::from_ca_cert_pem(CA_CERT_PEM, ca_kp).unwrap();
+			let ca_ski = vec![
+				0x97, 0xD4, 0x76, 0xA1, 0x9B, 0x1A, 0x71, 0x35, 0x2A, 0xC7, 0xF4, 0xA1, 0x84, 0x12,
+				0x56, 0x06, 0xBA, 0x5D, 0x61, 0x84,
+			];
+
+			assert_eq!(
+				&KeyIdMethod::PreSpecified(ca_ski.clone()),
+				ca.key_identifier_method.as_ref()
+			);
+
+			let ca_cert_der = CertificateDer::from_pem_slice(CA_CERT_PEM.as_bytes()).unwrap();
+			let (_, x509_ca) = x509_parser::parse_x509_certificate(ca_cert_der.as_ref()).unwrap();
+			assert_eq!(
+				&ca_ski,
+				&x509_ca
+					.iter_extensions()
+					.find_map(|ext| match ext.parsed_extension() {
+						x509_parser::extensions::ParsedExtension::SubjectKeyIdentifier(key_id) => {
+							Some(key_id.0.to_vec())
+						},
+						_ => None,
+					})
+					.unwrap()
+			);
+
+			let (ee_key, _) = KeyPair::generate().unwrap();
+			let ee_params = CertificateParams {
+				use_authority_key_identifier_extension: true,
+				..CertificateParams::default()
+			};
+			let ee_cert = ee_params.signed_by(&ee_key, &ca).unwrap();
+
+			let (_, x509_ee) = x509_parser::parse_x509_certificate(ee_cert.der()).unwrap();
+			assert_eq!(
+				&ca_ski,
+				&x509_ee
+					.iter_extensions()
+					.find_map(|ext| match ext.parsed_extension() {
+						x509_parser::extensions::ParsedExtension::AuthorityKeyIdentifier(aki) => {
+							aki.key_identifier.as_ref().map(|ki| ki.0.to_vec())
+						},
+						_ => None,
+					})
+					.unwrap()
+			);
+		}
+	}
+}
+
+#[cfg(all(test, feature = "crypto", feature = "x509-parser"))]
+const CA_CERT_PEM: &str = r#"-----BEGIN CERTIFICATE-----
 MIIFDTCCAvWgAwIBAgIUVuDfDt/BUVfObGOHsM+L5/qPZfIwDQYJKoZIhvcNAQEL
 BQAwFjEUMBIGA1UEAwwLZXhhbXBsZS5jb20wHhcNMjMxMjA4MTAwOTI2WhcNMjQx
 MTI4MTAwOTI2WjAWMRQwEgYDVQQDDAtleGFtcGxlLmNvbTCCAiIwDQYJKoZIhvcN
@@ -1017,7 +1069,8 @@ L2Fl4tgIQ5tyaTpu9gpJZvPU0VZ/j+1Jdk1c9PJ6xhCjof4nzI9YsLbI8lPtu8K/
 Ng==
 -----END CERTIFICATE-----"#;
 
-			let ca_key = r#"-----BEGIN PRIVATE KEY-----
+#[cfg(all(test, feature = "crypto", feature = "x509-parser"))]
+const CA_KEY_PEM: &str = r#"-----BEGIN PRIVATE KEY-----
 MIIJQQIBADANBgkqhkiG9w0BAQEFAASCCSswggknAgEAAoICAQCl8mbL+2cHpPcn
 OeCF1owpDMFOHgzM/VMNOlhExYWbWrsA6OLrAnmCWv+8fEWWxnCPfbP7zjB4yHVc
 2OoPaeXOqkvuxFAYVwEWFQe+M11BsIFRrLO5YMPtHTcYUPBdDNrJgV1D/RZSSYya
@@ -1069,54 +1122,3 @@ BqN6QWlRz8fu7MAZ0oqv06Cln+3MZRUvc6vtMHAEzD7y65HV+Do7z61YmvwVZ2N2
 JiY98T5oN1X0C/qAXxJfSvklbru9fipwGt3dho5Tm6Ee3cYf+plnk4WZhSnqyef4
 PITGdT9dgN88nHPCle0B1+OY+OZ5
 -----END PRIVATE KEY-----"#;
-
-			let ca_kp = KeyPair::from_pem(ca_key).unwrap();
-			let ca = Issuer::from_ca_cert_pem(ca_cert, ca_kp).unwrap();
-			let ca_ski = vec![
-				0x97, 0xD4, 0x76, 0xA1, 0x9B, 0x1A, 0x71, 0x35, 0x2A, 0xC7, 0xF4, 0xA1, 0x84, 0x12,
-				0x56, 0x06, 0xBA, 0x5D, 0x61, 0x84,
-			];
-
-			assert_eq!(
-				&KeyIdMethod::PreSpecified(ca_ski.clone()),
-				ca.key_identifier_method.as_ref()
-			);
-
-			let ca_cert_der = CertificateDer::from_pem_slice(ca_cert.as_bytes()).unwrap();
-			let (_, x509_ca) = x509_parser::parse_x509_certificate(ca_cert_der.as_ref()).unwrap();
-			assert_eq!(
-				&ca_ski,
-				&x509_ca
-					.iter_extensions()
-					.find_map(|ext| match ext.parsed_extension() {
-						x509_parser::extensions::ParsedExtension::SubjectKeyIdentifier(key_id) => {
-							Some(key_id.0.to_vec())
-						},
-						_ => None,
-					})
-					.unwrap()
-			);
-
-			let (ee_key, _) = KeyPair::generate().unwrap();
-			let ee_params = CertificateParams {
-				use_authority_key_identifier_extension: true,
-				..CertificateParams::default()
-			};
-			let ee_cert = ee_params.signed_by(&ee_key, &ca).unwrap();
-
-			let (_, x509_ee) = x509_parser::parse_x509_certificate(ee_cert.der()).unwrap();
-			assert_eq!(
-				&ca_ski,
-				&x509_ee
-					.iter_extensions()
-					.find_map(|ext| match ext.parsed_extension() {
-						x509_parser::extensions::ParsedExtension::AuthorityKeyIdentifier(aki) => {
-							aki.key_identifier.as_ref().map(|ki| ki.0.to_vec())
-						},
-						_ => None,
-					})
-					.unwrap()
-			);
-		}
-	}
-}
