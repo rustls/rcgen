@@ -191,6 +191,9 @@ jobs:
               run: cargo test --features x509-parser
             - name: Run the tests with the ring backend
               run: cargo test --no-default-features --features ring,pem,x509-parser
+            - name: Test rcgen with x509-parser and no crypto backend
+              # Use -p rcgen to keep other workspace members from enabling rcgen/pem and x509-parser/verify.
+              run: cargo test -p rcgen --no-default-features --features x509-parser
 
     # Build rustls-cert-gen as a standalone package, see this PR for why it's needed:
     # https://github.com/rustls/rcgen/pull/206#pullrequestreview-1816197358
