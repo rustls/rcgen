@@ -574,7 +574,7 @@ fn test_certificate_from_csr() {
 
 	let (cert_key, cert_key_der) = KeyPair::generate().unwrap();
 	let csr = params.serialize_request(&cert_key).unwrap();
-	let csr = CertificateSigningRequestParams::from_der(csr.der()).unwrap();
+	let csr = CertificateSigningRequestParams::from_der(csr.der(), util::provider()).unwrap();
 
 	let ekus_contained = &csr.params.extended_key_usages;
 	for eku in &eku_test {

@@ -6,6 +6,8 @@
 //!
 //! Applications select a provider explicitly for each API that performs cryptographic work.
 
+use crate::{Error, PublicKeyData, SignatureAlgorithm};
+
 /// `ring`-based cryptography provider.
 #[cfg(feature = "ring")]
 pub mod ring;
@@ -16,6 +18,18 @@ pub mod aws_lc_rs;
 
 /// Cryptographic operations used by rcgen.
 pub trait CryptoProvider: std::fmt::Debug + Send + Sync {
+	/// Verify `signature` over `message` using `public_key` and `algorithm`.
+	///
+	/// rcgen uses this operation to verify the self-signature on a parsed PKCS#10 certificate
+	/// signing request.
+	fn verify(
+		&self,
+		message: &[u8],
+		signature: &[u8],
+		public_key: &dyn PublicKeyData,
+		algorithm: &'static SignatureAlgorithm,
+	) -> Result<(), Error>;
+
 	/// Hash `input` with `algorithm`.
 	fn hash(&self, algorithm: HashAlgorithm, input: &[u8]) -> HashOutput;
 }

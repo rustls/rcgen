@@ -185,7 +185,7 @@ mod test_csr_signature_algorithm {
 	fn test_csr_unsupported_signature_algorithm() {
 		for pem in [CSR_TEST_SHA1_PEM, CSR_TEST_RSA_PSS_PEM] {
 			assert!(matches!(
-				CertificateSigningRequestParams::from_pem(pem),
+				CertificateSigningRequestParams::from_pem(pem, verify_tests::provider()),
 				Err(Error::UnsupportedSignatureAlgorithm)
 			));
 		}
@@ -247,9 +247,11 @@ mod test_csr_basic_constraints {
 	/// This should deserialize fine to a ca constrained to 5
 	#[test]
 	fn test_csr_basic_constraints_true_pathlen() {
-		let csr_params =
-			CertificateSigningRequestParams::from_pem(CSR_TEST_BASIC_CONSTRAINTS_CA_TRUE_5_PEM)
-				.unwrap();
+		let csr_params = CertificateSigningRequestParams::from_pem(
+			CSR_TEST_BASIC_CONSTRAINTS_CA_TRUE_5_PEM,
+			verify_tests::provider(),
+		)
+		.unwrap();
 
 		assert_eq!(
 			csr_params.params.basic_constraints,
@@ -286,8 +288,10 @@ p5evxprnXDk0qMh66vSZ3Q==
 	/// This should be too large for a u8 and fail
 	#[test]
 	fn test_csr_basic_constraints_true_pathlen_too_large() {
-		let result =
-			CertificateSigningRequestParams::from_pem(CSR_TEST_BASIC_CONSTRAINTS_CA_TRUE_256_PEM);
+		let result = CertificateSigningRequestParams::from_pem(
+			CSR_TEST_BASIC_CONSTRAINTS_CA_TRUE_256_PEM,
+			verify_tests::provider(),
+		);
 
 		assert_eq!(result.unwrap_err(), Error::CouldNotParseCertificate);
 	}
@@ -321,8 +325,11 @@ RioOvAyCH6bFMvSJxZm7FYM=
 	/// This should deserialize fine to a ca unconstrained
 	#[test]
 	fn test_csr_basic_constraints_true() {
-		let csr_params =
-			CertificateSigningRequestParams::from_pem(CSR_TEST_BASIC_CONSTRAINTS_CA_TRUE).unwrap();
+		let csr_params = CertificateSigningRequestParams::from_pem(
+			CSR_TEST_BASIC_CONSTRAINTS_CA_TRUE,
+			verify_tests::provider(),
+		)
+		.unwrap();
 
 		assert_eq!(
 			csr_params.params.basic_constraints,
@@ -359,8 +366,11 @@ lZLnFMmv1pkn052qtQ==
 	/// This should deserialize fine to explicitly no ca
 	#[test]
 	fn test_csr_basic_constraints_false() {
-		let csr_params =
-			CertificateSigningRequestParams::from_pem(CSR_TEST_BASIC_CONSTRAINTS_CA_FALSE).unwrap();
+		let csr_params = CertificateSigningRequestParams::from_pem(
+			CSR_TEST_BASIC_CONSTRAINTS_CA_FALSE,
+			verify_tests::provider(),
+		)
+		.unwrap();
 
 		assert_eq!(
 			csr_params.params.basic_constraints,
@@ -643,7 +653,8 @@ mod test_csr {
 		// Serialize the CSR into DER from the given parameters
 		let csr = params.serialize_request(&key_pair).unwrap();
 		// Parse the CSR we just serialized
-		let csrp = CertificateSigningRequestParams::from_der(csr.der()).unwrap();
+		let csrp =
+			CertificateSigningRequestParams::from_der(csr.der(), verify_tests::provider()).unwrap();
 
 		// Ensure algorithms match.
 		assert_eq!(key_pair.key_algorithm(), csrp.public_key.key_algorithm());

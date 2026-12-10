@@ -30,6 +30,8 @@ pub enum Error {
 	UnsupportedExtension,
 	/// The requested signature algorithm is not supported
 	UnsupportedSignatureAlgorithm,
+	/// A signature failed cryptographic verification.
+	SignatureVerificationFailed,
 	/// The public key algorithm is not supported
 	UnsupportedPublicKeyAlgorithm,
 	/// The enabled cryptographic backend can't generate or load keys for the key pair algorithm
@@ -94,6 +96,7 @@ impl fmt::Display for Error {
 				"The requested signature algorithm \
 				is not supported"
 			)?,
+			SignatureVerificationFailed => write!(f, "Signature verification failed")?,
 			UnsupportedPublicKeyAlgorithm => write!(
 				f,
 				"The public key algorithm \

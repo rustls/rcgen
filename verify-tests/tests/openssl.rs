@@ -576,7 +576,9 @@ fn test_openssl_csr_spki_not_inferred_from_signature_algorithm() {
 	use openssl::nid::Nid;
 	use rcgen::CertificateSigningRequestParams;
 
-	let csr = CertificateSigningRequestParams::from_pem(CSR_TEST_UNMATCHED_HASH_PEM).unwrap();
+	let csr =
+		CertificateSigningRequestParams::from_pem(CSR_TEST_UNMATCHED_HASH_PEM, util::provider())
+			.unwrap();
 
 	let (ca_params, ca_key, _) = util::default_params();
 	let ca = Issuer::new(ca_params, ca_key);
