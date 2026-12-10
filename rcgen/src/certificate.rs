@@ -1037,8 +1037,8 @@ mod tests {
 	}
 }
 
-#[cfg(all(test, feature = "crypto", feature = "x509-parser"))]
-const CA_CERT_PEM: &str = r#"-----BEGIN CERTIFICATE-----
+#[cfg(all(test, feature = "x509-parser"))]
+pub(crate) const CA_CERT_PEM: &str = r#"-----BEGIN CERTIFICATE-----
 MIIFDTCCAvWgAwIBAgIUVuDfDt/BUVfObGOHsM+L5/qPZfIwDQYJKoZIhvcNAQEL
 BQAwFjEUMBIGA1UEAwwLZXhhbXBsZS5jb20wHhcNMjMxMjA4MTAwOTI2WhcNMjQx
 MTI4MTAwOTI2WjAWMRQwEgYDVQQDDAtleGFtcGxlLmNvbTCCAiIwDQYJKoZIhvcN

@@ -90,7 +90,7 @@ pub enum GeneralName {
 }
 
 impl GeneralName {
-	#[cfg(all(test, feature = "crypto", feature = "x509-parser"))]
+	#[cfg(all(test, feature = "x509-parser"))]
 	pub(crate) fn from_x509(
 		x509: &x509_parser::certificate::X509Certificate<'_>,
 	) -> Result<Vec<Self>, Error> {
@@ -452,7 +452,7 @@ impl BasicConstraints {
 		}
 	}
 
-	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+	#[cfg(all(feature = "x509-parser", any(test, feature = "crypto")))]
 	pub(crate) fn from_basic_constraints(
 		basic_constraints: &x509_parser::extensions::BasicConstraints,
 	) -> Result<Self, Error> {
@@ -1380,7 +1380,14 @@ impl<'a, T> NonEmptySlice<'a, T> {
 
 #[cfg(test)]
 mod tests {
+	#[cfg(feature = "x509-parser")]
+	use pki_types::pem::PemObject;
+	#[cfg(feature = "x509-parser")]
+	use pki_types::CertificateDer;
+
 	use super::*;
+	#[cfg(feature = "x509-parser")]
+	use crate::certificate::CA_CERT_PEM;
 
 	#[test]
 	fn name_constraints_reject_empty_and_non_ascii_names() {
@@ -1630,6 +1637,17 @@ mod tests {
 				"unexpected encoding for {basic_constraints:?}"
 			);
 		}
+	}
+
+	#[cfg(feature = "x509-parser")]
+	#[test]
+	fn parse_ca_basic_constraints() {
+		let ca = CertificateDer::from_pem_slice(CA_CERT_PEM.as_bytes()).unwrap();
+		let params = CertificateParams::from_ca_cert_der(&ca).unwrap();
+		assert_eq!(
+			params.basic_constraints,
+			Some(BasicConstraints::Ca(PathLenConstraint::Unconstrained))
+		);
 	}
 
 	#[test]
