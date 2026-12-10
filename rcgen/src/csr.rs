@@ -5,7 +5,7 @@ use pki_types::CertificateSigningRequestDer;
 use crate::crypto::CryptoProvider;
 #[cfg(feature = "pem")]
 use crate::ENCODE_CONFIG;
-#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+#[cfg(feature = "x509-parser")]
 use crate::{
 	BasicConstraints, DistinguishedName, ExtendedKeyUsagePurpose, GeneralName, KeyUsagePurpose,
 	PublicKeyAlgorithm, SignatureAlgorithm,
@@ -60,7 +60,7 @@ impl CertificateSigningRequestParams {
 	/// Parse and verify a certificate signing request from the ASCII PEM format
 	///
 	/// See [`from_der`](Self::from_der) for more details.
-	#[cfg(all(feature = "pem", feature = "crypto", feature = "x509-parser"))]
+	#[cfg(all(feature = "pem", feature = "x509-parser"))]
 	pub fn from_pem(pem_str: &str, provider: &dyn CryptoProvider) -> Result<Self, Error> {
 		let csr = pem::parse(pem_str).map_err(|_| Error::CouldNotParseCertificationRequest)?;
 		Self::from_der(&csr.contents().into(), provider)
@@ -83,7 +83,7 @@ impl CertificateSigningRequestParams {
 	/// into [`CertificateSigningRequestDer`] using the [`Into`] trait.
 	///
 	/// [`PemObject`]: pki_types::pem::PemObject
-	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+	#[cfg(feature = "x509-parser")]
 	pub fn from_der(
 		csr: &CertificateSigningRequestDer<'_>,
 		provider: &dyn CryptoProvider,
@@ -213,7 +213,11 @@ impl CertificateSigningRequestParams {
 	}
 }
 
-#[cfg(all(test, feature = "crypto", feature = "x509-parser"))]
+#[cfg(all(
+	test,
+	feature = "x509-parser",
+	any(feature = "ring", feature = "aws_lc_rs", feature = "fips")
+))]
 mod tests {
 	use x509_parser::certification_request::X509CertificationRequest;
 	use x509_parser::prelude::{FromDer, ParsedExtension};

@@ -1,7 +1,7 @@
 use std::fmt::Debug;
 use std::iter;
 use std::net::IpAddr;
-#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+#[cfg(feature = "x509-parser")]
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::str::FromStr;
 
@@ -91,7 +91,11 @@ pub enum GeneralName {
 }
 
 impl GeneralName {
-	#[cfg(all(test, feature = "crypto", feature = "x509-parser"))]
+	#[cfg(all(
+		test,
+		feature = "x509-parser",
+		any(feature = "ring", feature = "aws_lc_rs", feature = "fips")
+	))]
 	pub(crate) fn from_x509(
 		x509: &x509_parser::certificate::X509Certificate<'_>,
 	) -> Result<Vec<Self>, Error> {
@@ -111,7 +115,7 @@ impl GeneralName {
 		Ok(subject_alt_names)
 	}
 
-	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+	#[cfg(feature = "x509-parser")]
 	pub(crate) fn try_from_general(
 		name: &x509_parser::extensions::GeneralName<'_>,
 	) -> Result<Self, Error> {
@@ -200,7 +204,7 @@ where
 	}
 }
 
-#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+#[cfg(feature = "x509-parser")]
 fn ip_addr_from_octets(octets: &[u8]) -> Result<IpAddr, Error> {
 	if let Ok(ipv6_octets) = <&[u8; 16]>::try_from(octets) {
 		Ok(Ipv6Addr::from(*ipv6_octets).into())
@@ -454,7 +458,7 @@ impl BasicConstraints {
 		}
 	}
 
-	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+	#[cfg(feature = "x509-parser")]
 	pub(crate) fn from_basic_constraints(
 		basic_constraints: &x509_parser::extensions::BasicConstraints,
 	) -> Result<Self, Error> {

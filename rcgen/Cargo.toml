@@ -12,11 +12,10 @@ keywords.workspace = true
 
 [features]
 default = ["aws_lc_rs", "pem"]
-aws_lc_rs = ["crypto", "dep:aws-lc-rs", "aws-lc-rs/aws-lc-sys"]
+aws_lc_rs = ["dep:aws-lc-rs", "aws-lc-rs/aws-lc-sys"]
 aws_lc_rs_unstable = ["aws_lc_rs"] # For backwards compatibility only
-fips = ["crypto", "dep:aws-lc-rs", "aws-lc-rs/fips"]
-crypto = []
-ring = ["crypto", "dep:ring"]
+fips = ["dep:aws-lc-rs", "aws-lc-rs/fips"]
+ring = ["dep:ring"]
 
 [dependencies]
 aws-lc-rs = { workspace = true, optional = true }
@@ -44,10 +43,10 @@ required-features = ["aws_lc_rs", "pem", "x509-parser"]
 
 [[example]]
 name = "simple"
-required-features = ["aws_lc_rs", "crypto", "pem"]
+required-features = ["aws_lc_rs", "pem"]
 
 [package.metadata.docs.rs]
-features = ["aws_lc_rs",  "aws_lc_rs_unstable", "crypto", "ring", "x509-parser"]
+features = ["aws_lc_rs",  "aws_lc_rs_unstable", "ring", "x509-parser"]
 rustdoc-args = ["--cfg", "rcgen_docsrs"]
 
 [package.metadata.cargo_check_external_types]

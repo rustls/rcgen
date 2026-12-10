@@ -45,9 +45,7 @@ use std::ops::Deref;
 
 #[cfg(feature = "pem")]
 use pem::Pem;
-use pki_types::CertificateDer;
-#[cfg(feature = "crypto")]
-use pki_types::PrivateKeyDer;
+use pki_types::{CertificateDer, PrivateKeyDer};
 use time::{OffsetDateTime, Time};
 use yasna::models::{GeneralizedTime, UTCTime};
 use yasna::tags::{TAG_BMPSTRING, TAG_TELETEXSTRING, TAG_UNIVERSALSTRING};
@@ -124,7 +122,6 @@ this function fills in the other generation parameters with
 reasonable defaults and generates a self signed certificate
 and key pair as output.
 */
-#[cfg(feature = "crypto")]
 #[cfg_attr(
 	feature = "pem",
 	doc = r##"

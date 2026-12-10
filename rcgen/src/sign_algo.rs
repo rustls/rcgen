@@ -202,7 +202,7 @@ impl Hash for SignatureAlgorithm {
 
 impl SignatureAlgorithm {
 	/// The supported signature algorithm identified by `oid`, if any
-	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+	#[cfg(feature = "x509-parser")]
 	pub(crate) fn from_oid(oid: &[u64]) -> Option<&'static Self> {
 		Self::ALGORITHMS
 			.iter()
@@ -227,7 +227,7 @@ impl SignatureAlgorithm {
 		ObjectIdentifier::from_slice(self.oid_components)
 	}
 
-	#[cfg(any(all(feature = "crypto", feature = "x509-parser"), test))]
+	#[cfg(any(feature = "x509-parser", test))]
 	pub(crate) const ALGORITHMS: &[&SignatureAlgorithm] = &[
 		&sig_alg::RSA_PKCS1_SHA256,
 		&sig_alg::RSA_PKCS1_SHA384,
