@@ -18,6 +18,7 @@ use rcgen::{
 use time::{Duration, OffsetDateTime};
 
 fn main() -> Result<(), Box<dyn Error>> {
+	let provider = rcgen::crypto::aws_lc_rs::default_provider();
 	let mut args = std::env::args().skip(1);
 
 	let signer_keys_file = PathBuf::from(
@@ -70,7 +71,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 	params.not_after = tomorrow;
 
 	let (output_keys, key_der) = KeyPair::generate()?;
-	let output_cert = params.signed_by(&output_keys, &signer)?;
+	let output_cert = params.signed_by(&output_keys, &signer, provider)?;
 
 	// Write new certificate
 	fs::write(&output_keys_file, serialize_private_key_pem(&key_der)?)?;

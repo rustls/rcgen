@@ -1,14 +1,15 @@
 use rcgen::DnValue::PrintableString;
 use rcgen::{
-	BasicConstraints, Certificate, CertificateParams, DnType, ExtendedKeyUsagePurpose, Issuer,
-	KeyPair, KeyUsagePurpose, PathLenConstraint,
+	BasicConstraints, Certificate, CertificateParams, CryptoProvider, DnType,
+	ExtendedKeyUsagePurpose, Issuer, KeyPair, KeyUsagePurpose, PathLenConstraint,
 };
 use time::{Duration, OffsetDateTime};
 
 /// Example demonstrating signing end-entity certificate with ca
 fn main() {
-	let (ca, issuer) = new_ca();
-	let end_entity = new_end_entity(&issuer);
+	let provider = rcgen::crypto::aws_lc_rs::default_provider();
+	let (ca, issuer) = new_ca(provider);
+	let end_entity = new_end_entity(&issuer, provider);
 
 	let end_entity_pem = end_entity.pem();
 	println!("directly signed end-entity certificate: {end_entity_pem}");
@@ -17,7 +18,7 @@ fn main() {
 	println!("ca certificate: {ca_cert_pem}");
 }
 
-fn new_ca() -> (Certificate, Issuer<'static, KeyPair>) {
+fn new_ca(provider: &dyn CryptoProvider) -> (Certificate, Issuer<'static, KeyPair>) {
 	let mut params =
 		CertificateParams::new(Vec::default()).expect("empty subject alt name can't produce error");
 	let (yesterday, tomorrow) = validity_period();
@@ -37,11 +38,11 @@ fn new_ca() -> (Certificate, Issuer<'static, KeyPair>) {
 	params.not_after = tomorrow;
 
 	let (key_pair, _) = KeyPair::generate().unwrap();
-	let cert = params.self_signed(&key_pair).unwrap();
+	let cert = params.self_signed(&key_pair, provider).unwrap();
 	(cert, Issuer::new(params, key_pair))
 }
 
-fn new_end_entity(issuer: &Issuer<'static, KeyPair>) -> Certificate {
+fn new_end_entity(issuer: &Issuer<'static, KeyPair>, provider: &dyn CryptoProvider) -> Certificate {
 	let name = "entity.other.host";
 	let mut params = CertificateParams::new(vec![name.into()]).expect("we know the name is valid");
 	let (yesterday, tomorrow) = validity_period();
@@ -55,7 +56,7 @@ fn new_end_entity(issuer: &Issuer<'static, KeyPair>) -> Certificate {
 	params.not_after = tomorrow;
 
 	let (key_pair, _) = KeyPair::generate().unwrap();
-	params.signed_by(&key_pair, issuer).unwrap()
+	params.signed_by(&key_pair, issuer, provider).unwrap()
 }
 
 fn validity_period() -> (OffsetDateTime, OffsetDateTime) {

@@ -13,8 +13,8 @@ keywords.workspace = true
 [features]
 default = ["aws_lc_rs"]
 aws_lc_rs = ["dep:aws-lc-rs", "rcgen/aws_lc_rs", "aws-lc-rs/aws-lc-sys"]
-aws_lc_rs_unstable = ["rcgen/aws_lc_rs_unstable"]
-fips = ["dep:aws-lc-rs", "rcgen/aws_lc_rs", "aws-lc-rs/fips"]
+aws_lc_rs_unstable = ["aws_lc_rs", "rcgen/aws_lc_rs_unstable"]
+fips = ["dep:aws-lc-rs", "rcgen/fips", "aws-lc-rs/fips"]
 ring = ["dep:ring", "rcgen/ring"]
 
 [dependencies]

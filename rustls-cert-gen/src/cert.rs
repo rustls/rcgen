@@ -8,9 +8,16 @@ use pki_types::PrivateKeyDer;
 use rcgen::DnValue::PrintableString;
 use rcgen::{
 	serialize_private_key_pem, BasicConstraints, Certificate, CertificateParams, CertifiedIssuer,
-	DistinguishedName, DnType, Error, ExtendedKeyUsagePurpose, GeneralName, KeyPair,
-	KeyUsagePurpose, PathLenConstraint,
+	CryptoProvider, DistinguishedName, DnType, Error, ExtendedKeyUsagePurpose, GeneralName,
+	KeyPair, KeyUsagePurpose, PathLenConstraint,
 };
+
+fn provider() -> &'static dyn CryptoProvider {
+	#[cfg(any(feature = "aws_lc_rs", feature = "fips"))]
+	return rcgen::crypto::aws_lc_rs::default_provider();
+	#[cfg(all(feature = "ring", not(any(feature = "aws_lc_rs", feature = "fips"))))]
+	return rcgen::crypto::ring::default_provider();
+}
 
 /// Builder to configure TLS [CertificateParams] to be finalized
 /// into either a [Ca] or an [EndEntity].
@@ -92,7 +99,7 @@ impl CaBuilder {
 	pub fn build(self) -> Result<Ca, rcgen::Error> {
 		let (key_pair, key_der) = KeyPair::generate_for(self.alg.into())?;
 		Ok(Ca {
-			issuer: CertifiedIssuer::self_signed(self.params, key_pair)?,
+			issuer: CertifiedIssuer::self_signed(self.params, key_pair, provider())?,
 			key_der,
 		})
 	}
@@ -187,7 +194,9 @@ impl EndEntityBuilder {
 	/// build `EndEntity` Certificate.
 	pub fn build(self, issuer: &Ca) -> Result<EndEntity, rcgen::Error> {
 		let (key_pair, key_der) = KeyPair::generate_for(self.alg.into())?;
-		let cert = self.params.signed_by(&key_pair, &issuer.issuer)?;
+		let cert = self
+			.params
+			.signed_by(&key_pair, &issuer.issuer, provider())?;
 		Ok(EndEntity { cert, key_der })
 	}
 }

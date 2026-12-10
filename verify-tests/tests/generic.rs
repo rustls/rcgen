@@ -75,7 +75,9 @@ mod test_x509_custom_ext {
 		// Ensure the custom exts. being omitted into a CSR doesn't require SAN ext being present.
 		// See https://github.com/rustls/rcgen/issues/122
 		params.subject_alt_names = Vec::default();
-		let test_cert = params.self_signed(&test_key).unwrap();
+		let test_cert = params
+			.self_signed(&test_key, verify_tests::provider())
+			.unwrap();
 		let (_, x509_test_cert) = X509Certificate::from_der(test_cert.der()).unwrap();
 
 		// We should be able to find the extension by OID, with expected criticality and value.
@@ -669,7 +671,9 @@ mod test_subject_alternative_name_criticality {
 			"non-empty subject required for test"
 		);
 
-		let cert = params.self_signed(&keypair).unwrap();
+		let cert = params
+			.self_signed(&keypair, verify_tests::provider())
+			.unwrap();
 		let cert = cert.der();
 		let (_, parsed) = parse_x509_certificate(cert).unwrap();
 		assert!(
@@ -683,7 +687,9 @@ mod test_subject_alternative_name_criticality {
 		let (mut params, keypair, _) = default_params();
 		params.distinguished_name = Default::default();
 
-		let cert = params.self_signed(&keypair).unwrap();
+		let cert = params
+			.self_signed(&keypair, verify_tests::provider())
+			.unwrap();
 		let cert = cert.der();
 		let (_, parsed) = parse_x509_certificate(cert).unwrap();
 		assert!(

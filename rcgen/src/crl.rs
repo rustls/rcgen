@@ -4,6 +4,7 @@ use pki_types::CertificateRevocationListDer;
 use time::OffsetDateTime;
 use yasna::{DERWriter, Tag};
 
+use crate::crypto::CryptoProvider;
 use crate::extension::{AuthorityKeyIdentifier, Criticality, Extensions, StaticExtension};
 use crate::key_pair::sign_der;
 #[cfg(feature = "pem")]
@@ -21,28 +22,15 @@ use crate::{
 /// extern crate rcgen;
 /// use rcgen::*;
 ///
-/// #[cfg(not(feature = "crypto"))]
-/// struct MyKeyPair { public_key: Vec<u8> }
-/// #[cfg(not(feature = "crypto"))]
-/// impl SigningKey for MyKeyPair {
-///   fn sign(&self, _: &[u8]) -> Result<Vec<u8>, rcgen::Error> { Ok(vec![]) }
-///   fn algorithm(&self) -> &'static SignatureAlgorithm { &sig_alg::ED25519 }
-/// }
-/// #[cfg(not(feature = "crypto"))]
-/// impl PublicKeyData for MyKeyPair {
-///   fn der_bytes(&self) -> &[u8] { &self.public_key }
-///   fn key_algorithm(&self) -> &'static PublicKeyAlgorithm { &key_alg::ED25519 }
-/// }
+/// # #[cfg(feature = "aws_lc_rs")]
 /// # fn main () {
 /// // Generate a CRL issuer.
 /// let mut issuer_params = CertificateParams::new(vec!["crl.issuer.example.com".to_string()]).unwrap();
 /// issuer_params.serial_number = Some(SerialNumber::from(9999));
 /// issuer_params.basic_constraints = Some(BasicConstraints::Ca(PathLenConstraint::Unconstrained));
 /// issuer_params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::DigitalSignature, KeyUsagePurpose::CrlSign];
-/// #[cfg(feature = "crypto")]
+/// let provider = rcgen::crypto::aws_lc_rs::default_provider();
 /// let (key_pair, _) = KeyPair::generate().unwrap();
-/// #[cfg(not(feature = "crypto"))]
-/// let key_pair = MyKeyPair { public_key: vec![] };
 /// let issuer = Issuer::new(issuer_params, key_pair);
 ///
 /// // Describe a revoked certificate.
@@ -54,14 +42,13 @@ use crate::{
 ///     date_time_ymd(2023, 06, 17),
 ///     date_time_ymd(2024, 06, 17),
 ///     SerialNumber::from(1234),
-///     #[cfg(feature = "crypto")]
 ///     KeyIdMethod::Sha256,
-///     #[cfg(not(feature = "crypto"))]
-///     KeyIdMethod::PreSpecified(vec![]),
 /// );
 /// crl.revoked_certs = vec![revoked_cert];
-/// crl.signed_by(&issuer).unwrap();
+/// crl.signed_by(&issuer, provider).unwrap();
 ///# }
+/// # #[cfg(not(feature = "aws_lc_rs"))]
+/// # fn main() {}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CertificateRevocationList {
 	der: CertificateRevocationListDer<'static>,
@@ -183,6 +170,7 @@ impl CertificateRevocationListParams {
 	pub fn signed_by(
 		&self,
 		issuer: &Issuer<'_, impl SigningKey>,
+		provider: &dyn CryptoProvider,
 	) -> Result<CertificateRevocationList, Error> {
 		if self.next_update.le(&self.this_update) {
 			return Err(Error::InvalidCrlNextUpdate);
@@ -193,12 +181,16 @@ impl CertificateRevocationListParams {
 		}
 
 		Ok(CertificateRevocationList {
-			der: self.serialize_der(issuer)?.into(),
+			der: self.serialize_der(issuer, provider)?.into(),
 		})
 	}
 
-	fn serialize_der(&self, issuer: &Issuer<'_, impl SigningKey>) -> Result<Vec<u8>, Error> {
-		let extensions = self.extensions(issuer)?;
+	fn serialize_der(
+		&self,
+		issuer: &Issuer<'_, impl SigningKey>,
+		provider: &dyn CryptoProvider,
+	) -> Result<Vec<u8>, Error> {
+		let extensions = self.extensions(issuer, provider)?;
 		sign_der(&issuer.signing_key, |writer| {
 			// Write CRL version.
 			// RFC 5280 §5.1.2.1:
@@ -263,7 +255,11 @@ impl CertificateRevocationListParams {
 	/// Returns the X.509 extensions described by these CRL parameters.
 	///
 	/// Returns an [`Error`] if the described extensions are invalid.
-	fn extensions(&self, issuer: &Issuer<'_, impl SigningKey>) -> Result<Extensions<'_>, Error> {
+	fn extensions(
+		&self,
+		issuer: &Issuer<'_, impl SigningKey>,
+		provider: &dyn CryptoProvider,
+	) -> Result<Extensions<'_>, Error> {
 		let mut exts = Extensions::default();
 
 		// RFC 5280 §5.2:
@@ -272,7 +268,7 @@ impl CertificateRevocationListParams {
 		//   extensions in all CRLs issued.
 		exts.push(AuthorityKeyIdentifier(
 			self.key_identifier_method
-				.derive(issuer.signing_key.subject_public_key_info()),
+				.derive(provider, issuer.signing_key.subject_public_key_info()),
 		))?;
 		exts.push(CrlNumber::from(&self.crl_number))?;
 
@@ -461,7 +457,10 @@ mod tests {
 	use x509_parser::{oid_registry, parse_x509_crl};
 
 	use super::*;
-	use crate::{date_time_ymd, BasicConstraints, CertificateParams, KeyPair, PathLenConstraint};
+	use crate::{
+		date_time_ymd, test_provider, BasicConstraints, CertificateParams, KeyPair,
+		PathLenConstraint,
+	};
 
 	#[test]
 	fn test_unspecified_reason_code_not_written() {
@@ -515,7 +514,7 @@ mod tests {
 			revoked_certs: vec![revoked_cert],
 			key_identifier_method: KeyIdMethod::Sha256,
 		}
-		.signed_by(&test_issuer())
+		.signed_by(&test_issuer(), test_provider())
 		.unwrap()
 	}
 

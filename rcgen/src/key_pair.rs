@@ -941,7 +941,8 @@ mod test {
 		}
 
 		let (key_pair, _) = KeyPair::generate_for(&ECDSA_P256_SHA256).unwrap();
-		let result = crate::CertificateParams::default().self_signed(&Mismatched(key_pair));
+		let result = crate::CertificateParams::default()
+			.self_signed(&Mismatched(key_pair), crate::test_provider());
 		assert_eq!(result.unwrap_err(), Error::SignatureAlgorithmMismatch);
 	}
 

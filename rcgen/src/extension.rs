@@ -8,8 +8,7 @@ use std::str::FromStr;
 use yasna::models::ObjectIdentifier;
 use yasna::{DERWriter, DERWriterSet, Tag};
 
-#[cfg(feature = "crypto")]
-use crate::ring_like::digest;
+use crate::crypto::{CryptoProvider, HashAlgorithm};
 use crate::string::Ia5String;
 use crate::{
 	oid, write_distinguished_name, CertificateParams, DistinguishedName, Error, InvalidAsn1String,
@@ -915,8 +914,12 @@ impl CrlDistributionPoint {
 pub(crate) struct SubjectKeyIdentifier(Vec<u8>);
 
 impl SubjectKeyIdentifier {
-	pub(crate) fn new(key_identifier_method: &KeyIdMethod, pub_key_spki: &[u8]) -> Self {
-		Self(key_identifier_method.derive(pub_key_spki))
+	pub(crate) fn new(
+		key_identifier_method: &KeyIdMethod,
+		pub_key_spki: &[u8],
+		provider: &dyn CryptoProvider,
+	) -> Self {
+		Self(key_identifier_method.derive(provider, pub_key_spki))
 	}
 }
 
@@ -951,14 +954,16 @@ impl StaticExtension for SubjectKeyIdentifier {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct AuthorityKeyIdentifier(pub(crate) Vec<u8>);
 
-impl<S: SigningKey> From<&Issuer<'_, S>> for AuthorityKeyIdentifier {
-	fn from(issuer: &Issuer<'_, S>) -> Self {
+impl AuthorityKeyIdentifier {
+	pub(crate) fn new<S: SigningKey>(
+		issuer: &Issuer<'_, S>,
+		provider: &dyn CryptoProvider,
+	) -> Self {
 		Self(match issuer.key_identifier_method.as_ref() {
 			KeyIdMethod::PreSpecified(aki) => aki.clone(),
-			#[cfg(feature = "crypto")]
 			_ => issuer
 				.key_identifier_method
-				.derive(issuer.signing_key.subject_public_key_info()),
+				.derive(provider, issuer.signing_key.subject_public_key_info()),
 		})
 	}
 }
@@ -1001,13 +1006,10 @@ impl StaticExtension for AuthorityKeyIdentifier {
 #[non_exhaustive]
 pub enum KeyIdMethod {
 	/// RFC 7093 method 1 - a truncated SHA256 digest.
-	#[cfg(feature = "crypto")]
 	Sha256,
 	/// RFC 7093 method 2 - a truncated SHA384 digest.
-	#[cfg(feature = "crypto")]
 	Sha384,
 	/// RFC 7093 method 3 - a truncated SHA512 digest.
-	#[cfg(feature = "crypto")]
 	Sha512,
 	/// Pre-specified identifier. The exact given value is used as the key identifier.
 	PreSpecified(Vec<u8>),
@@ -1029,12 +1031,7 @@ impl KeyIdMethod {
 
 		Ok(match key_identifier_method {
 			Some(method) => method,
-			None => {
-				#[cfg(not(feature = "crypto"))]
-				return Err(Error::UnsupportedSignatureAlgorithm);
-				#[cfg(feature = "crypto")]
-				KeyIdMethod::Sha256
-			},
+			None => KeyIdMethod::Sha256,
 		})
 	}
 
@@ -1045,24 +1042,19 @@ impl KeyIdMethod {
 	///
 	/// This key identifier is used in the SubjectKeyIdentifier and AuthorityKeyIdentifier
 	/// X.509v3 extensions.
-	#[allow(unused_variables)]
-	pub(crate) fn derive(&self, subject_public_key_info: impl AsRef<[u8]>) -> Vec<u8> {
-		let digest_method = match &self {
-			#[cfg(feature = "crypto")]
-			Self::Sha256 => &digest::SHA256,
-			#[cfg(feature = "crypto")]
-			Self::Sha384 => &digest::SHA384,
-			#[cfg(feature = "crypto")]
-			Self::Sha512 => &digest::SHA512,
-			Self::PreSpecified(b) => {
-				return b.to_vec();
-			},
+	pub(crate) fn derive(
+		&self,
+		provider: &dyn CryptoProvider,
+		subject_public_key_info: impl AsRef<[u8]>,
+	) -> Vec<u8> {
+		let algorithm = match self {
+			Self::Sha256 => HashAlgorithm::Sha256,
+			Self::Sha384 => HashAlgorithm::Sha384,
+			Self::Sha512 => HashAlgorithm::Sha512,
+			Self::PreSpecified(b) => return b.to_vec(),
 		};
-		#[cfg(feature = "crypto")]
-		{
-			let digest = digest::digest(digest_method, subject_public_key_info.as_ref());
-			digest.as_ref()[0..20].to_vec()
-		}
+		let digest = provider.hash(algorithm, subject_public_key_info.as_ref());
+		digest.as_ref()[0..20].to_vec()
 	}
 }
 

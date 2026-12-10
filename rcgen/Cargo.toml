@@ -32,19 +32,19 @@ openssl = { workspace = true }
 
 [[example]]
 name = "rsa-irc-openssl"
-required-features = ["pem"]
+required-features = ["aws_lc_rs", "pem"]
 
 [[example]]
 name = "sign-leaf-with-ca"
-required-features = ["pem", "x509-parser"]
+required-features = ["aws_lc_rs", "pem", "x509-parser"]
 
 [[example]]
 name = "sign-leaf-with-pem-files"
-required-features = ["pem", "x509-parser"]
+required-features = ["aws_lc_rs", "pem", "x509-parser"]
 
 [[example]]
 name = "simple"
-required-features = ["crypto", "pem"]
+required-features = ["aws_lc_rs", "crypto", "pem"]
 
 [package.metadata.docs.rs]
 features = ["aws_lc_rs",  "aws_lc_rs_unstable", "crypto", "ring", "x509-parser"]

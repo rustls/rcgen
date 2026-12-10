@@ -10,6 +10,8 @@ pub enum Error {
 	CouldNotParseCertificationRequest,
 	/// The given key pair couldn't be parsed
 	CouldNotParseKeyPair,
+	/// A cryptography provider failed an operation.
+	CryptoProviderError(String),
 	/// The CSR signature is invalid
 	#[cfg(feature = "x509-parser")]
 	InvalidCertificationRequestSignature,
@@ -57,9 +59,6 @@ pub enum Error {
 	EmptyCrlDistributionPointUris,
 	/// Two extensions have the same OID.
 	DuplicateExtension(String),
-	#[cfg(not(feature = "crypto"))]
-	/// Missing serial number
-	MissingSerialNumber,
 	/// X509 parsing error
 	#[cfg(feature = "x509-parser")]
 	X509(String),
@@ -76,6 +75,7 @@ impl fmt::Display for Error {
 				request"
 			)?,
 			CouldNotParseKeyPair => write!(f, "Could not parse key pair")?,
+			CryptoProviderError(e) => write!(f, "Cryptography provider error: {e}")?,
 			#[cfg(feature = "x509-parser")]
 			InvalidCertificationRequestSignature => write!(f, "Invalid CSR signature")?,
 			#[cfg(feature = "x509-parser")]
@@ -133,8 +133,6 @@ impl fmt::Display for Error {
 			DuplicateExtension(oid) => {
 				write!(f, "Extensions must have unique OIDs (duplicate {oid})")?
 			},
-			#[cfg(not(feature = "crypto"))]
-			MissingSerialNumber => write!(f, "A serial number must be specified")?,
 			#[cfg(feature = "x509-parser")]
 			X509(e) => write!(f, "X.509 parsing error: {e}")?,
 		};

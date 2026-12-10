@@ -2,6 +2,7 @@
 use pem::Pem;
 use pki_types::CertificateSigningRequestDer;
 
+use crate::crypto::CryptoProvider;
 #[cfg(feature = "pem")]
 use crate::ENCODE_CONFIG;
 #[cfg(all(feature = "crypto", feature = "x509-parser"))]
@@ -188,11 +189,15 @@ impl CertificateSigningRequestParams {
 	///
 	/// The returned [`Certificate`] may be serialized using [`Certificate::der`] and
 	/// [`Certificate::pem`].
-	pub fn signed_by(&self, issuer: &Issuer<impl SigningKey>) -> Result<Certificate, Error> {
+	pub fn signed_by(
+		&self,
+		issuer: &Issuer<impl SigningKey>,
+		provider: &dyn CryptoProvider,
+	) -> Result<Certificate, Error> {
 		Ok(Certificate {
 			der: self
 				.params
-				.serialize_der_with_signer(&self.public_key, issuer)?,
+				.serialize_der_with_signer(&self.public_key, issuer, provider)?,
 		})
 	}
 }
