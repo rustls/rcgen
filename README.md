@@ -11,14 +11,22 @@ and enable `ring`. Enable `pem` as well for PEM encoding and decoding.
 
 ```Rust
 use rcgen::{generate_simple_self_signed, CertifiedKey, serialize_private_key_pem};
+let provider = rcgen::crypto::aws_lc_rs::default_provider();
 // Generate a certificate that's valid for "localhost" and "hello.world.example"
 let subject_alt_names = vec!["hello.world.example".to_string(),
 	"localhost".to_string()];
 
-let (CertifiedKey { cert, signing_key }, private_key) = generate_simple_self_signed(subject_alt_names).unwrap();
+let (CertifiedKey { cert, signing_key }, private_key) =
+	generate_simple_self_signed(subject_alt_names, provider).unwrap();
 println!("{}", cert.pem());
 println!("{}", serialize_private_key_pem(&private_key).unwrap());
 ```
+
+## Cryptography providers
+
+Applications pass the selected provider explicitly to APIs that perform cryptographic work. A
+custom provider can instead implement the `CryptoProvider` trait without enabling either built-in
+backend.
 
 ## Trying it out with openssl
 
