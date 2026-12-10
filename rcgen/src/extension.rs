@@ -109,7 +109,7 @@ impl GeneralName {
 		Ok(subject_alt_names)
 	}
 
-	#[cfg(all(feature = "x509-parser", any(test, feature = "crypto")))]
+	#[cfg(feature = "x509-parser")]
 	pub(crate) fn try_from_general(
 		name: &x509_parser::extensions::GeneralName<'_>,
 	) -> Result<Self, Error> {
@@ -198,7 +198,7 @@ where
 	}
 }
 
-#[cfg(all(feature = "x509-parser", any(test, feature = "crypto")))]
+#[cfg(feature = "x509-parser")]
 fn ip_addr_from_octets(octets: &[u8]) -> Result<IpAddr, Error> {
 	match *octets {
 		[a, b, c, d] => Ok(IpAddr::from([a, b, c, d])),
@@ -451,7 +451,7 @@ impl BasicConstraints {
 		}
 	}
 
-	#[cfg(all(feature = "x509-parser", any(test, feature = "crypto")))]
+	#[cfg(feature = "x509-parser")]
 	pub(crate) fn from_basic_constraints(
 		basic_constraints: &x509_parser::extensions::BasicConstraints,
 	) -> Result<Self, Error> {
