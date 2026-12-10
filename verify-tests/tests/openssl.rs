@@ -190,7 +190,8 @@ fn test_request() {
 #[test]
 fn test_openssl_256() {
 	let (params, _, _) = util::default_params();
-	let (key_pair, key_der) = KeyPair::generate_for(&rcgen::ECDSA_P256_SHA256).unwrap();
+	let (key_pair, key_der) =
+		KeyPair::generate_for(&rcgen::ECDSA_P256_SHA256, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -201,7 +202,8 @@ fn test_openssl_256() {
 #[test]
 fn test_openssl_384() {
 	let (params, _, _) = util::default_params();
-	let (key_pair, key_der) = KeyPair::generate_for(&rcgen::ECDSA_P384_SHA384).unwrap();
+	let (key_pair, key_der) =
+		KeyPair::generate_for(&rcgen::ECDSA_P384_SHA384, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -213,7 +215,8 @@ fn test_openssl_384() {
 #[cfg(feature = "aws_lc_rs")]
 fn test_openssl_521() {
 	let (params, _, _) = util::default_params();
-	let (key_pair, key_der) = KeyPair::generate_for(&rcgen::ECDSA_P521_SHA512).unwrap();
+	let (key_pair, key_der) =
+		KeyPair::generate_for(&rcgen::ECDSA_P521_SHA512, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -224,7 +227,7 @@ fn test_openssl_521() {
 #[test]
 fn test_openssl_25519() {
 	let (params, _, _) = util::default_params();
-	let (key_pair, _) = KeyPair::generate_for(&rcgen::ED25519).unwrap();
+	let (key_pair, _) = KeyPair::generate_for(&rcgen::ED25519, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -240,7 +243,8 @@ fn test_openssl_25519_v1_given() {
 	let (params, _, _) = util::default_params();
 	let key_der =
 		PrivateKeyDer::from_pem_slice(util::ED25519_TEST_KEY_PAIR_PEM_V1.as_bytes()).unwrap();
-	let key_pair = rcgen::KeyPair::from_pem(util::ED25519_TEST_KEY_PAIR_PEM_V1).unwrap();
+	let key_pair =
+		rcgen::KeyPair::from_pem(util::ED25519_TEST_KEY_PAIR_PEM_V1, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate as well as CSR,
@@ -258,7 +262,8 @@ fn test_openssl_25519_v1_given() {
 #[test]
 fn test_openssl_25519_v2_given() {
 	let (params, _, _) = util::default_params();
-	let key_pair = rcgen::KeyPair::from_pem(util::ED25519_TEST_KEY_PAIR_PEM_V2).unwrap();
+	let key_pair =
+		rcgen::KeyPair::from_pem(util::ED25519_TEST_KEY_PAIR_PEM_V2, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -273,7 +278,7 @@ fn test_openssl_25519_v2_given() {
 fn test_openssl_rsa_given() {
 	let (params, _, _) = util::default_params();
 	let key_der = PrivateKeyDer::from_pem_slice(util::RSA_TEST_KEY_PAIR_PEM.as_bytes()).unwrap();
-	let key_pair = KeyPair::from_pem(util::RSA_TEST_KEY_PAIR_PEM).unwrap();
+	let key_pair = KeyPair::from_pem(util::RSA_TEST_KEY_PAIR_PEM, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -292,8 +297,12 @@ fn test_openssl_rsa_combinations_given() {
 		let (params, _, _) = util::default_params();
 		let key_der =
 			PrivateKeyDer::from_pem_slice(util::RSA_TEST_KEY_PAIR_PEM.as_bytes()).unwrap();
-		let key_pair =
-			KeyPair::from_pkcs8_pem_and_sign_algo(util::RSA_TEST_KEY_PAIR_PEM, alg).unwrap();
+		let key_pair = KeyPair::from_pkcs8_pem_and_sign_algo(
+			util::RSA_TEST_KEY_PAIR_PEM,
+			alg,
+			util::provider(),
+		)
+		.unwrap();
 		let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 		// Now verify the certificate.
@@ -323,7 +332,7 @@ fn test_openssl_separate_ca() {
 	params
 		.distinguished_name
 		.push(DnType::CommonName, "Dev domain");
-	let (cert_key, cert_key_der) = KeyPair::generate().unwrap();
+	let (cert_key, cert_key_der) = KeyPair::generate(util::provider()).unwrap();
 	let cert = params.signed_by(&cert_key, &ca, util::provider()).unwrap();
 
 	verify_cert_ca(&cert.pem(), &cert_key_der, &ca_cert_pem);
@@ -346,7 +355,7 @@ fn test_openssl_separate_ca_with_printable_string() {
 	params
 		.distinguished_name
 		.push(DnType::CommonName, "Dev domain");
-	let (cert_key, cert_key_der) = KeyPair::generate().unwrap();
+	let (cert_key, cert_key_der) = KeyPair::generate(util::provider()).unwrap();
 	let ca = Issuer::new(ca_params, ca_key);
 	let cert = params.signed_by(&cert_key, &ca, util::provider()).unwrap();
 
@@ -357,7 +366,7 @@ fn test_openssl_separate_ca_with_printable_string() {
 fn test_openssl_separate_ca_with_other_signing_alg() {
 	let (mut ca_params, _, _) = util::default_params();
 	ca_params.basic_constraints = Some(BasicConstraints::Ca(PathLenConstraint::Unconstrained));
-	let (ca_key, _) = KeyPair::generate_for(&rcgen::ECDSA_P256_SHA256).unwrap();
+	let (ca_key, _) = KeyPair::generate_for(&rcgen::ECDSA_P256_SHA256, util::provider()).unwrap();
 	let ca_cert = ca_params.self_signed(&ca_key, util::provider()).unwrap();
 	let ca = Issuer::new(ca_params, ca_key);
 
@@ -368,7 +377,8 @@ fn test_openssl_separate_ca_with_other_signing_alg() {
 	params
 		.distinguished_name
 		.push(DnType::CommonName, "Dev domain");
-	let (cert_key, cert_key_der) = KeyPair::generate_for(&rcgen::ECDSA_P384_SHA384).unwrap();
+	let (cert_key, cert_key_der) =
+		KeyPair::generate_for(&rcgen::ECDSA_P384_SHA384, util::provider()).unwrap();
 	let cert = params.signed_by(&cert_key, &ca, util::provider()).unwrap();
 
 	verify_cert_ca(&cert.pem(), &cert_key_der, &ca_cert.pem());
@@ -398,7 +408,7 @@ fn test_openssl_separate_ca_name_constraints() {
 	params
 		.distinguished_name
 		.push(DnType::CommonName, "Dev domain");
-	let (cert_key, cert_key_der) = KeyPair::generate().unwrap();
+	let (cert_key, cert_key_der) = KeyPair::generate(util::provider()).unwrap();
 	let cert = params.signed_by(&cert_key, &ca, util::provider()).unwrap();
 
 	verify_cert_ca(&cert.pem(), &cert_key_der, &ca_cert.pem());
@@ -433,7 +443,7 @@ fn test_openssl_separate_ca_name_constraints_directory_name() {
 	params
 		.distinguished_name
 		.push(DnType::CommonName, "Dev domain");
-	let (cert_key, cert_key_der) = KeyPair::generate().unwrap();
+	let (cert_key, cert_key_der) = KeyPair::generate(util::provider()).unwrap();
 	let cert = params.signed_by(&cert_key, &ca, util::provider()).unwrap();
 
 	verify_cert_ca(&cert.pem(), &cert_key_der, &ca_cert.pem());
@@ -547,10 +557,10 @@ fn test_openssl_pkcs1_and_sec1_keys() {
 	let rsa = PKey::from_rsa(rsa).unwrap();
 
 	let pkcs1_rsa_key_der = PrivateKeyDer::try_from(rsa.private_key_to_der().unwrap()).unwrap();
-	KeyPair::try_from(&pkcs1_rsa_key_der).unwrap();
+	KeyPair::from_der(&pkcs1_rsa_key_der, util::provider()).unwrap();
 
 	let pkcs8_rsa_key_der = PrivateKeyDer::try_from(rsa.private_key_to_pkcs8().unwrap()).unwrap();
-	KeyPair::try_from(&pkcs8_rsa_key_der).unwrap();
+	KeyPair::from_der(&pkcs8_rsa_key_der, util::provider()).unwrap();
 
 	let group = EcGroup::from_curve_name(Nid::SECP521R1).unwrap();
 	let ec_key = EcKey::generate(&group).unwrap();
@@ -558,10 +568,10 @@ fn test_openssl_pkcs1_and_sec1_keys() {
 	let ec_key = PKey::from_ec_key(ec_key).unwrap();
 
 	let sec1_ec_key_der = PrivateKeyDer::try_from(ec_key.private_key_to_der().unwrap()).unwrap();
-	KeyPair::try_from(&sec1_ec_key_der).unwrap();
+	KeyPair::from_der(&sec1_ec_key_der, util::provider()).unwrap();
 
 	let pkcs8_ec_key_der = PrivateKeyDer::try_from(ec_key.private_key_to_pkcs8().unwrap()).unwrap();
-	KeyPair::try_from(&pkcs8_ec_key_der).unwrap();
+	KeyPair::from_der(&pkcs8_ec_key_der, util::provider()).unwrap();
 }
 
 /// Tests that a CSR's subject public key survives issuance when the request's signature

@@ -37,7 +37,7 @@ fn new_ca(provider: &dyn CryptoProvider) -> (Certificate, Issuer<'static, KeyPai
 	params.not_before = yesterday;
 	params.not_after = tomorrow;
 
-	let (key_pair, _) = KeyPair::generate().unwrap();
+	let (key_pair, _) = KeyPair::generate(provider).unwrap();
 	let cert = params.self_signed(&key_pair, provider).unwrap();
 	(cert, Issuer::new(params, key_pair))
 }
@@ -55,7 +55,7 @@ fn new_end_entity(issuer: &Issuer<'static, KeyPair>, provider: &dyn CryptoProvid
 	params.not_before = yesterday;
 	params.not_after = tomorrow;
 
-	let (key_pair, _) = KeyPair::generate().unwrap();
+	let (key_pair, _) = KeyPair::generate(provider).unwrap();
 	params.signed_by(&key_pair, issuer, provider).unwrap()
 }
 

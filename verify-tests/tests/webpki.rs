@@ -151,7 +151,8 @@ fn test_webpki() {
 #[test]
 fn test_webpki_256() {
 	let (params, _, _) = util::default_params();
-	let (key_pair, key_der) = KeyPair::generate_for(&rcgen::ECDSA_P256_SHA256).unwrap();
+	let (key_pair, key_der) =
+		KeyPair::generate_for(&rcgen::ECDSA_P256_SHA256, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -168,7 +169,8 @@ fn test_webpki_256() {
 #[test]
 fn test_webpki_384() {
 	let (params, _, _) = util::default_params();
-	let (key_pair, key_der) = KeyPair::generate_for(&rcgen::ECDSA_P384_SHA384).unwrap();
+	let (key_pair, key_der) =
+		KeyPair::generate_for(&rcgen::ECDSA_P384_SHA384, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -185,7 +187,7 @@ fn test_webpki_384() {
 #[test]
 fn test_webpki_25519() {
 	let (params, _, _) = util::default_params();
-	let (key_pair, key_der) = KeyPair::generate_for(&rcgen::ED25519).unwrap();
+	let (key_pair, key_der) = KeyPair::generate_for(&rcgen::ED25519, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -204,7 +206,8 @@ fn test_webpki_25519_v1_given() {
 	let (params, _, _) = util::default_params();
 	let key_der =
 		PrivateKeyDer::from_pem_slice(util::ED25519_TEST_KEY_PAIR_PEM_V1.as_bytes()).unwrap();
-	let key_pair = rcgen::KeyPair::from_pem(util::ED25519_TEST_KEY_PAIR_PEM_V1).unwrap();
+	let key_pair =
+		rcgen::KeyPair::from_pem(util::ED25519_TEST_KEY_PAIR_PEM_V1, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -223,7 +226,8 @@ fn test_webpki_25519_v2_given() {
 	let (params, _, _) = util::default_params();
 	let key_der =
 		PrivateKeyDer::from_pem_slice(util::ED25519_TEST_KEY_PAIR_PEM_V2.as_bytes()).unwrap();
-	let key_pair = rcgen::KeyPair::from_pem(util::ED25519_TEST_KEY_PAIR_PEM_V2).unwrap();
+	let key_pair =
+		rcgen::KeyPair::from_pem(util::ED25519_TEST_KEY_PAIR_PEM_V2, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -241,7 +245,7 @@ fn test_webpki_25519_v2_given() {
 fn test_webpki_rsa_given() {
 	let (params, _, _) = util::default_params();
 	let key_der = PrivateKeyDer::from_pem_slice(util::RSA_TEST_KEY_PAIR_PEM.as_bytes()).unwrap();
-	let key_pair = rcgen::KeyPair::from_pem(util::RSA_TEST_KEY_PAIR_PEM).unwrap();
+	let key_pair = rcgen::KeyPair::from_pem(util::RSA_TEST_KEY_PAIR_PEM, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -259,7 +263,7 @@ fn test_webpki_rsa_given() {
 fn test_webpki_ml_dsa() {
 	let (params, _, _) = util::default_params();
 	for (rcgen_alg, webpki_alg, signing_alg) in ML_DSA_ALGS {
-		let (key_pair, key_der) = KeyPair::generate_for(rcgen_alg).unwrap();
+		let (key_pair, key_der) = KeyPair::generate_for(rcgen_alg, util::provider()).unwrap();
 		let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 		// Now verify the certificate.
@@ -315,8 +319,12 @@ fn test_webpki_rsa_combinations_given() {
 		let (params, _, _) = util::default_params();
 		let key_der =
 			PrivateKeyDer::from_pem_slice(util::RSA_TEST_KEY_PAIR_PEM.as_bytes()).unwrap();
-		let key_pair =
-			rcgen::KeyPair::from_pkcs8_pem_and_sign_algo(util::RSA_TEST_KEY_PAIR_PEM, c.0).unwrap();
+		let key_pair = rcgen::KeyPair::from_pkcs8_pem_and_sign_algo(
+			util::RSA_TEST_KEY_PAIR_PEM,
+			c.0,
+			util::provider(),
+		)
+		.unwrap();
 		let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 		// Now verify the certificate.
@@ -340,7 +348,7 @@ fn test_webpki_separate_ca() {
 		.distinguished_name
 		.push(DnType::CommonName, "Dev domain");
 
-	let (key_pair, key_der) = KeyPair::generate().unwrap();
+	let (key_pair, key_der) = KeyPair::generate(util::provider()).unwrap();
 	let ca = Issuer::new(ca_params, ca_key);
 	let cert = params.signed_by(&key_pair, &ca, util::provider()).unwrap();
 	let sign_fn = |cert, msg| sign_msg_ecdsa(cert, msg, &signature::ECDSA_P384_SHA384_ASN1_SIGNING);
@@ -358,7 +366,7 @@ fn test_webpki_separate_ca() {
 fn test_webpki_separate_ca_with_other_signing_alg() {
 	let (mut ca_params, _, _) = util::default_params();
 	ca_params.basic_constraints = Some(BasicConstraints::Ca(PathLenConstraint::Unconstrained));
-	let (ca_key, _) = KeyPair::generate_for(&rcgen::ECDSA_P256_SHA256).unwrap();
+	let (ca_key, _) = KeyPair::generate_for(&rcgen::ECDSA_P256_SHA256, util::provider()).unwrap();
 	let ca_cert = ca_params.self_signed(&ca_key, util::provider()).unwrap();
 
 	let mut params = CertificateParams::new(vec!["crabs.crabs".to_string()]).unwrap();
@@ -369,7 +377,7 @@ fn test_webpki_separate_ca_with_other_signing_alg() {
 		.distinguished_name
 		.push(DnType::CommonName, "Dev domain");
 
-	let (key_pair, key_der) = KeyPair::generate_for(&rcgen::ED25519).unwrap();
+	let (key_pair, key_der) = KeyPair::generate_for(&rcgen::ED25519, util::provider()).unwrap();
 	let ca = Issuer::new(ca_params, ca_key);
 	let cert = params.signed_by(&key_pair, &ca, util::provider()).unwrap();
 	check_cert_ca(
@@ -411,7 +419,7 @@ fn from_remote() {
 	}
 
 	let rng = ring::rand::SystemRandom::new();
-	let (_, key_der) = KeyPair::generate_for(&rcgen::ECDSA_P256_SHA256).unwrap();
+	let (_, key_der) = KeyPair::generate_for(&rcgen::ECDSA_P256_SHA256, util::provider()).unwrap();
 	let remote = EcdsaKeyPair::from_pkcs8(
 		&signature::ECDSA_P256_SHA256_ASN1_SIGNING,
 		key_der.secret_der(),
@@ -501,7 +509,7 @@ fn test_webpki_imported_ca() {
 	params
 		.distinguished_name
 		.push(DnType::CommonName, "Dev domain");
-	let (cert_key, cert_key_der) = KeyPair::generate().unwrap();
+	let (cert_key, cert_key_der) = KeyPair::generate(util::provider()).unwrap();
 	let cert = params.signed_by(&cert_key, &ca, util::provider()).unwrap();
 
 	let sign_fn = |cert, msg| sign_msg_ecdsa(cert, msg, &signature::ECDSA_P384_SHA384_ASN1_SIGNING);
@@ -534,7 +542,7 @@ fn test_webpki_imported_ca_with_printable_string() {
 	params
 		.distinguished_name
 		.push(DnType::CommonName, "Dev domain");
-	let (cert_key, cert_key_der) = KeyPair::generate().unwrap();
+	let (cert_key, cert_key_der) = KeyPair::generate(util::provider()).unwrap();
 	let cert = params.signed_by(&cert_key, &ca, util::provider()).unwrap();
 
 	let sign_fn = |cert, msg| sign_msg_ecdsa(cert, msg, &signature::ECDSA_P384_SHA384_ASN1_SIGNING);
@@ -572,7 +580,7 @@ fn test_certificate_from_csr() {
 		params.insert_extended_key_usage(eku.clone());
 	}
 
-	let (cert_key, cert_key_der) = KeyPair::generate().unwrap();
+	let (cert_key, cert_key_der) = KeyPair::generate(util::provider()).unwrap();
 	let csr = params.serialize_request(&cert_key).unwrap();
 	let csr = CertificateSigningRequestParams::from_der(csr.der(), util::provider()).unwrap();
 
@@ -683,7 +691,7 @@ fn test_webpki_crl_revoke() {
 		KeyUsagePurpose::DigitalSignature,
 		KeyUsagePurpose::CrlSign,
 	];
-	let (issuer_key, _) = KeyPair::generate_for(alg).unwrap();
+	let (issuer_key, _) = KeyPair::generate_for(alg, util::provider()).unwrap();
 	let issuer_cert = issuer.self_signed(&issuer_key, util::provider()).unwrap();
 
 	// Create an end entity cert issued by the issuer.
@@ -691,7 +699,7 @@ fn test_webpki_crl_revoke() {
 	ee.basic_constraints = None;
 	ee.extended_key_usages = vec![ExtendedKeyUsagePurpose::ClientAuth];
 	ee.serial_number = Some(SerialNumber::from(99999));
-	let (ee_key, _) = KeyPair::generate_for(alg).unwrap();
+	let (ee_key, _) = KeyPair::generate_for(alg, util::provider()).unwrap();
 	let issuer = Issuer::new(issuer, issuer_key);
 	let ee_cert = ee.signed_by(&ee_key, &issuer, util::provider()).unwrap();
 

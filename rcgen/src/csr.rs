@@ -227,7 +227,7 @@ mod tests {
 	fn dont_write_sans_extension_if_no_sans_are_present() {
 		let mut params = CertificateParams::default();
 		params.key_usages.push(KeyUsagePurpose::DigitalSignature);
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 		let csr = params.serialize_request(&key_pair).unwrap();
 		let (_, parsed_csr) = X509CertificationRequest::from_der(csr.der()).unwrap();
 		assert!(!parsed_csr
@@ -242,7 +242,7 @@ mod tests {
 		params
 			.extended_key_usages
 			.push(ExtendedKeyUsagePurpose::ClientAuth);
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 		let csr = params.serialize_request(&key_pair).unwrap();
 		let (_, parsed_csr) = X509CertificationRequest::from_der(csr.der()).unwrap();
 		let requested_extensions = parsed_csr
@@ -263,7 +263,7 @@ mod tests {
 			basic_constraints: Some(BasicConstraints::EndEntity),
 			..Default::default()
 		};
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 		let csr = params.serialize_request(&key_pair).unwrap();
 		let (_, parsed_csr) = X509CertificationRequest::from_der(csr.der()).unwrap();
 		let requested_extensions = parsed_csr
@@ -286,7 +286,7 @@ mod tests {
 			basic_constraints: Some(BasicConstraints::Ca(PathLenConstraint::Constrained(10))),
 			..Default::default()
 		};
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 		let csr = params.serialize_request(&key_pair).unwrap();
 		let csr_de = CertificateSigningRequestParams::from_der(csr.der(), test_provider()).unwrap();
 
@@ -295,16 +295,15 @@ mod tests {
 
 	#[test]
 	fn reject_signature_algorithm_unsuited_to_key() {
-		use crate::ring_like::rand::SystemRandom;
-		use crate::ring_like::signature::{Ed25519KeyPair, KeyPair as _};
-		use crate::{key_alg, sig_alg, Error, PublicKeyData, SubjectPublicKeyInfo};
+		use crate::{
+			key_alg, sig_alg, Error, PublicKeyData, SigningKey, SubjectPublicKeyInfo, ED25519,
+		};
 
-		let pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
-		let key = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
+		let (key, _) = KeyPair::generate_for(&ED25519, test_provider()).unwrap();
 		// An Ed25519 key whose SPKI claims to be P-256, which rcgen won't produce itself
 		let spki = SubjectPublicKeyInfo {
 			alg: &key_alg::ECDSA_P256,
-			subject_public_key: key.public_key().as_ref().to_vec(),
+			subject_public_key: key.der_bytes().to_vec(),
 		};
 
 		let info = yasna::construct_der(|writer| {
@@ -319,15 +318,14 @@ mod tests {
 					});
 			})
 		});
-		let signature = key.sign(&info);
+		let signature = key.sign(&info).unwrap();
 		let csr = yasna::construct_der(|writer| {
 			writer.write_sequence(|writer| {
 				writer.next().write_der(&info);
 				sig_alg::ED25519.write_alg_ident(writer.next());
-				let signature = signature.as_ref();
 				writer
 					.next()
-					.write_bitvec_bytes(signature, signature.len() * 8);
+					.write_bitvec_bytes(&signature, signature.len() * 8);
 			})
 		});
 

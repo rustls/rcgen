@@ -57,7 +57,7 @@ fn test_botan() {
 #[test]
 fn test_botan_256() {
 	let (params, _) = default_params();
-	let (key_pair, _) = KeyPair::generate_for(&rcgen::ECDSA_P256_SHA256).unwrap();
+	let (key_pair, _) = KeyPair::generate_for(&rcgen::ECDSA_P256_SHA256, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -67,7 +67,7 @@ fn test_botan_256() {
 #[test]
 fn test_botan_384() {
 	let (params, _) = default_params();
-	let (key_pair, _) = KeyPair::generate_for(&rcgen::ECDSA_P384_SHA384).unwrap();
+	let (key_pair, _) = KeyPair::generate_for(&rcgen::ECDSA_P384_SHA384, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -78,7 +78,7 @@ fn test_botan_384() {
 #[cfg(feature = "aws_lc_rs")]
 fn test_botan_521() {
 	let (params, _) = default_params();
-	let (key_pair, _) = KeyPair::generate_for(&rcgen::ECDSA_P521_SHA512).unwrap();
+	let (key_pair, _) = KeyPair::generate_for(&rcgen::ECDSA_P521_SHA512, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -88,7 +88,7 @@ fn test_botan_521() {
 #[test]
 fn test_botan_25519() {
 	let (params, _) = default_params();
-	let (key_pair, _) = KeyPair::generate_for(&rcgen::ED25519).unwrap();
+	let (key_pair, _) = KeyPair::generate_for(&rcgen::ED25519, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -98,7 +98,7 @@ fn test_botan_25519() {
 #[test]
 fn test_botan_25519_v1_given() {
 	let (params, _) = default_params();
-	let key_pair = KeyPair::from_pem(util::ED25519_TEST_KEY_PAIR_PEM_V1).unwrap();
+	let key_pair = KeyPair::from_pem(util::ED25519_TEST_KEY_PAIR_PEM_V1, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -108,7 +108,7 @@ fn test_botan_25519_v1_given() {
 #[test]
 fn test_botan_25519_v2_given() {
 	let (params, _) = default_params();
-	let key_pair = KeyPair::from_pem(util::ED25519_TEST_KEY_PAIR_PEM_V2).unwrap();
+	let key_pair = KeyPair::from_pem(util::ED25519_TEST_KEY_PAIR_PEM_V2, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -118,7 +118,7 @@ fn test_botan_25519_v2_given() {
 #[test]
 fn test_botan_rsa_given() {
 	let (params, _) = default_params();
-	let key_pair = KeyPair::from_pem(util::RSA_TEST_KEY_PAIR_PEM).unwrap();
+	let key_pair = KeyPair::from_pem(util::RSA_TEST_KEY_PAIR_PEM, util::provider()).unwrap();
 	let cert = params.self_signed(&key_pair, util::provider()).unwrap();
 
 	// Now verify the certificate.
@@ -141,7 +141,7 @@ fn test_botan_separate_ca() {
 	// Botan has a sanity check that enforces a maximum expiration date
 	params.not_after = rcgen::date_time_ymd(3016, 1, 1);
 
-	let (key_pair, _) = KeyPair::generate().unwrap();
+	let (key_pair, _) = KeyPair::generate(util::provider()).unwrap();
 	let ca = Issuer::new(ca_params, ca_key);
 	let cert = params.signed_by(&key_pair, &ca, util::provider()).unwrap();
 	check_cert_ca(cert.der(), &cert, ca_cert.der());
@@ -166,7 +166,7 @@ fn test_botan_imported_ca() {
 	// Botan has a sanity check that enforces a maximum expiration date
 	params.not_after = rcgen::date_time_ymd(3016, 1, 1);
 
-	let (key_pair, _) = KeyPair::generate().unwrap();
+	let (key_pair, _) = KeyPair::generate(util::provider()).unwrap();
 	let cert = params.signed_by(&key_pair, &ca, util::provider()).unwrap();
 	check_cert_ca(cert.der(), &cert, ca_cert_der);
 }
@@ -194,7 +194,7 @@ fn test_botan_imported_ca_with_printable_string() {
 		.push(DnType::CommonName, "Dev domain");
 	// Botan has a sanity check that enforces a maximum expiration date
 	params.not_after = rcgen::date_time_ymd(3016, 1, 1);
-	let (key_pair, _) = KeyPair::generate().unwrap();
+	let (key_pair, _) = KeyPair::generate(util::provider()).unwrap();
 	let cert = params.signed_by(&key_pair, &ca, util::provider()).unwrap();
 
 	check_cert_ca(cert.der(), &cert, ca_cert.der());
@@ -211,7 +211,7 @@ fn test_botan_crl_parse() {
 		KeyUsagePurpose::DigitalSignature,
 		KeyUsagePurpose::CrlSign,
 	];
-	let (issuer_key, _) = KeyPair::generate_for(alg).unwrap();
+	let (issuer_key, _) = KeyPair::generate_for(alg, util::provider()).unwrap();
 	let ca = Issuer::new(issuer, issuer_key);
 
 	// Create an end entity cert issued by the issuer.
@@ -220,7 +220,7 @@ fn test_botan_crl_parse() {
 	ee.serial_number = Some(SerialNumber::from(99999));
 	// Botan has a sanity check that enforces a maximum expiration date
 	ee.not_after = rcgen::date_time_ymd(3016, 1, 1);
-	let (ee_key, _) = KeyPair::generate_for(alg).unwrap();
+	let (ee_key, _) = KeyPair::generate_for(alg, util::provider()).unwrap();
 	let ee_cert = ee.signed_by(&ee_key, &ca, util::provider()).unwrap();
 	let botan_ee = botan::Certificate::load(ee_cert.der()).unwrap();
 
