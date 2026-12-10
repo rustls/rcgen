@@ -34,7 +34,7 @@ pub enum Error {
 	SignatureVerificationFailed,
 	/// The public key algorithm is not supported
 	UnsupportedPublicKeyAlgorithm,
-	/// The enabled cryptographic backend can't generate or load keys for the key pair algorithm
+	/// The crypto provider can't generate or load keys for the key pair algorithm
 	KeyPairAlgorithmUnavailable,
 	/// The signature algorithm can't be used with the signing key's algorithm
 	SignatureAlgorithmMismatch,
@@ -105,7 +105,7 @@ impl fmt::Display for Error {
 			KeyPairAlgorithmUnavailable => write!(
 				f,
 				"The key pair algorithm is not \
-				available with the enabled cryptographic backend"
+				available with the crypto provider"
 			)?,
 			SignatureAlgorithmMismatch => write!(
 				f,

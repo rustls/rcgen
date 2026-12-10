@@ -22,7 +22,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 		GeneralName::DnsName("localhost".try_into()?),
 	];
 
-	let (key_pair, key_der) = KeyPair::generate()?;
+	let (key_pair, key_der) = KeyPair::generate(provider)?;
 	let cert = params.self_signed(&key_pair, provider)?;
 
 	let pem_serialized = cert.pem();

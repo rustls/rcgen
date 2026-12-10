@@ -30,7 +30,7 @@ use crate::{
 /// issuer_params.basic_constraints = Some(BasicConstraints::Ca(PathLenConstraint::Unconstrained));
 /// issuer_params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::DigitalSignature, KeyUsagePurpose::CrlSign];
 /// let provider = rcgen::crypto::aws_lc_rs::default_provider();
-/// let (key_pair, _) = KeyPair::generate().unwrap();
+/// let (key_pair, _) = KeyPair::generate(provider).unwrap();
 /// let issuer = Issuer::new(issuer_params, key_pair);
 ///
 /// // Describe a revoked certificate.
@@ -529,6 +529,6 @@ mod tests {
 			KeyUsagePurpose::DigitalSignature,
 			KeyUsagePurpose::CrlSign,
 		];
-		Issuer::new(issuer_params, KeyPair::generate().unwrap().0)
+		Issuer::new(issuer_params, KeyPair::generate(test_provider()).unwrap().0)
 	}
 }

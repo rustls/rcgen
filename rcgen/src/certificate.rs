@@ -540,7 +540,7 @@ mod tests {
 		use x509_parser::extensions::ParsedExtension;
 		use x509_parser::prelude::FromDer;
 
-		let (key, _) = KeyPair::generate().unwrap();
+		let (key, _) = KeyPair::generate(test_provider()).unwrap();
 		for include_ku in [false, true] {
 			for include_eku in [false, true] {
 				let mut params = CertificateParams::new(vec!["example.com".into()]).unwrap();
@@ -592,7 +592,7 @@ mod tests {
 	#[cfg(feature = "x509-parser")]
 	#[test]
 	fn name_constraints_preserve_each_nonempty_subtree_list() {
-		let (key, _) = KeyPair::generate().unwrap();
+		let (key, _) = KeyPair::generate(test_provider()).unwrap();
 		for include_permitted in [false, true] {
 			for include_excluded in [false, true] {
 				let permitted = if include_permitted {
@@ -639,7 +639,7 @@ mod tests {
 	#[test]
 	fn basic_constraints_absent_for_no_ca() {
 		let params = CertificateParams::default();
-		let (key, _) = KeyPair::generate().unwrap();
+		let (key, _) = KeyPair::generate(test_provider()).unwrap();
 		let cert = params.self_signed(&key, test_provider()).unwrap();
 		let (_, parsed) = x509_parser::parse_x509_certificate(cert.der()).unwrap();
 		assert!(parsed.basic_constraints().unwrap().is_none());
@@ -673,7 +673,7 @@ mod tests {
 		};
 
 		// Make the cert
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		// Parse it
@@ -710,7 +710,7 @@ mod tests {
 		};
 
 		// Make the cert
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		// Parse it
@@ -740,7 +740,7 @@ mod tests {
 		// RFC 5280 §4.2.1.2 describes the SKI as a SHOULD for end entity
 		// certificates, so we expect it to be present for end entity certs too.
 		let params = CertificateParams::default();
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		let (_rem, cert) = x509_parser::parse_x509_certificate(cert.der()).unwrap();
@@ -768,7 +768,7 @@ mod tests {
 			..CertificateParams::default()
 		};
 
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		let (_rem, cert) = x509_parser::parse_x509_certificate(cert.der()).unwrap();
@@ -787,7 +787,7 @@ mod tests {
 			..CertificateParams::default()
 		};
 
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		let (_rem, cert) = x509_parser::parse_x509_certificate(cert.der()).unwrap();
@@ -808,7 +808,7 @@ mod tests {
 		};
 
 		// Make the cert
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		// Parse it
@@ -842,7 +842,7 @@ mod tests {
 		};
 
 		// Make the cert
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		// Parse it
@@ -869,7 +869,7 @@ mod tests {
 		};
 
 		// Make the cert
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		// Parse it
@@ -890,7 +890,7 @@ mod tests {
 		#[test]
 		#[cfg(windows)]
 		fn test_windows_line_endings() {
-			let (key_pair, _) = KeyPair::generate().unwrap();
+			let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 			let cert = CertificateParams::default()
 				.self_signed(&key_pair, test_provider())
 				.unwrap();
@@ -900,7 +900,7 @@ mod tests {
 		#[test]
 		#[cfg(not(windows))]
 		fn test_not_windows_line_endings() {
-			let (key_pair, _) = KeyPair::generate().unwrap();
+			let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 			let cert = CertificateParams::default()
 				.self_signed(&key_pair, test_provider())
 				.unwrap();
@@ -915,7 +915,7 @@ mod tests {
 		let mut params = CertificateParams::default();
 		let other_name = GeneralName::OtherName((vec![1, 2, 3, 4], "Foo".into()));
 		params.subject_alt_names.push(other_name.clone());
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		// We should be able to parse the certificate with x509-parser.
@@ -945,7 +945,7 @@ mod tests {
 			email_address_dn_type.clone(),
 			email_address_dn_value.clone(),
 		);
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
 		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		// We should be able to parse the certificate with x509-parser.
@@ -970,7 +970,7 @@ mod tests {
 		let ip_san = GeneralName::IpAddress(IpAddr::V4(ip));
 
 		let mut params = CertificateParams::new(vec!["crabs".to_owned()]).unwrap();
-		let (ca_key, _) = KeyPair::generate().unwrap();
+		let (ca_key, _) = KeyPair::generate(test_provider()).unwrap();
 
 		// Add the SAN we want to test the parsing for
 		params.subject_alt_names.push(ip_san.clone());
@@ -1075,7 +1075,7 @@ JiY98T5oN1X0C/qAXxJfSvklbru9fipwGt3dho5Tm6Ee3cYf+plnk4WZhSnqyef4
 PITGdT9dgN88nHPCle0B1+OY+OZ5
 -----END PRIVATE KEY-----"#;
 
-			let ca_kp = KeyPair::from_pem(ca_key).unwrap();
+			let ca_kp = KeyPair::from_pem(ca_key, test_provider()).unwrap();
 			let ca = Issuer::from_ca_cert_pem(ca_cert, ca_kp).unwrap();
 			let ca_ski = vec![
 				0x97, 0xD4, 0x76, 0xA1, 0x9B, 0x1A, 0x71, 0x35, 0x2A, 0xC7, 0xF4, 0xA1, 0x84, 0x12,
@@ -1102,7 +1102,7 @@ PITGdT9dgN88nHPCle0B1+OY+OZ5
 					.unwrap()
 			);
 
-			let (ee_key, _) = KeyPair::generate().unwrap();
+			let (ee_key, _) = KeyPair::generate(test_provider()).unwrap();
 			let ee_params = CertificateParams {
 				use_authority_key_identifier_extension: true,
 				..CertificateParams::default()

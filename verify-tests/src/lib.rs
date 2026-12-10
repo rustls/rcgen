@@ -79,7 +79,7 @@ pub fn default_params() -> (CertificateParams, KeyPair, PrivateKeyDer<'static>) 
 		.distinguished_name
 		.push(DnType::CommonName, "Master CA");
 
-	let (key_pair, key_der) = KeyPair::generate().unwrap();
+	let (key_pair, key_der) = KeyPair::generate(provider()).unwrap();
 	(params, key_pair, key_der)
 }
 

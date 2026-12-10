@@ -81,19 +81,13 @@ pub use extension::{
 mod key_pair;
 #[cfg(feature = "pem")]
 pub use key_pair::serialize_private_key_pem;
-#[cfg(feature = "crypto")]
-pub use key_pair::KeyPair;
-#[cfg(all(feature = "crypto", feature = "aws_lc_rs"))]
-pub use key_pair::RsaKeySize;
-pub use key_pair::{PublicKeyData, SigningKey, SubjectPublicKeyInfo};
+pub use key_pair::{KeyPair, PublicKeyData, RsaKeySize, SigningKey, SubjectPublicKeyInfo};
 
 mod sign_algo;
 pub use sign_algo::algo::*;
 pub use sign_algo::{key_alg, sig_alg, KeyPairAlgorithm, PublicKeyAlgorithm, SignatureAlgorithm};
 
 mod oid;
-
-mod ring_like;
 
 pub mod string;
 use string::{BmpString, Ia5String, PrintableString, TeletexString, UniversalString};
@@ -161,7 +155,7 @@ pub fn generate_simple_self_signed(
 	subject_alt_names: impl Into<Vec<String>>,
 	provider: &dyn CryptoProvider,
 ) -> Result<(CertifiedKey<KeyPair>, PrivateKeyDer<'static>), Error> {
-	let (signing_key, private_key) = KeyPair::generate()?;
+	let (signing_key, private_key) = KeyPair::generate(provider)?;
 	let cert = CertificateParams::new(subject_alt_names)?.self_signed(&signing_key, provider)?;
 	Ok((CertifiedKey { cert, signing_key }, private_key))
 }

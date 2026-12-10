@@ -154,7 +154,7 @@ mod test_csr_custom_attributes {
 
 		// Serialize a DER-encoded CSR
 		let params = CertificateParams::default();
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(verify_tests::provider()).unwrap();
 		let csr = params
 			.serialize_request_with_attributes(&key_pair, vec![challenge_password_attribute])
 			.unwrap();
@@ -567,7 +567,7 @@ mod test_csr_extension_request {
 	fn dont_write_sans_extension_if_no_sans_are_present() {
 		let mut params = CertificateParams::default();
 		params.key_usages.push(KeyUsagePurpose::DigitalSignature);
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(verify_tests::provider()).unwrap();
 		let csr = params.serialize_request(&key_pair).unwrap();
 		let (_, parsed_csr) = X509CertificationRequest::from_der(csr.der()).unwrap();
 		assert!(!parsed_csr
@@ -582,7 +582,7 @@ mod test_csr_extension_request {
 		params
 			.extended_key_usages
 			.push(ExtendedKeyUsagePurpose::ClientAuth);
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(verify_tests::provider()).unwrap();
 		let csr = params.serialize_request(&key_pair).unwrap();
 		let (_, parsed_csr) = X509CertificationRequest::from_der(csr.der()).unwrap();
 		let requested_extensions = parsed_csr
@@ -649,7 +649,7 @@ mod test_csr {
 
 	fn generate_and_test_parsed_csr(params: &CertificateParams) {
 		// Generate a key pair for the CSR
-		let (key_pair, _) = KeyPair::generate().unwrap();
+		let (key_pair, _) = KeyPair::generate(verify_tests::provider()).unwrap();
 		// Serialize the CSR into DER from the given parameters
 		let csr = params.serialize_request(&key_pair).unwrap();
 		// Parse the CSR we just serialized

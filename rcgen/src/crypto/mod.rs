@@ -6,7 +6,9 @@
 //!
 //! Applications select a provider explicitly for each API that performs cryptographic work.
 
-use crate::{Error, PublicKeyData, SignatureAlgorithm};
+use pki_types::PrivateKeyDer;
+
+use crate::{Error, KeyPair, KeyPairAlgorithm, PublicKeyData, RsaKeySize, SignatureAlgorithm};
 
 /// `ring`-based cryptography provider.
 #[cfg(feature = "ring")]
@@ -29,6 +31,26 @@ pub trait CryptoProvider: std::fmt::Debug + Send + Sync {
 		public_key: &dyn PublicKeyData,
 		algorithm: &'static SignatureAlgorithm,
 	) -> Result<(), Error>;
+
+	/// Decode and validate a private key.
+	///
+	/// The same key material can support multiple key pair algorithms. If `algorithm` is `Some`,
+	/// the key must be loaded for exactly that key pair algorithm. If it is `None`, the provider
+	/// detects a supported algorithm from the key.
+	fn load_private_key(
+		&self,
+		key_der: &PrivateKeyDer<'_>,
+		algorithm: Option<&'static KeyPairAlgorithm>,
+	) -> Result<KeyPair, Error>;
+
+	/// Generate a key pair for `algorithm`, returning it along with its private key.
+	///
+	/// `key_size` selects an explicit RSA key size. It must be `None` for non-RSA algorithms.
+	fn generate(
+		&self,
+		algorithm: &'static KeyPairAlgorithm,
+		key_size: Option<RsaKeySize>,
+	) -> Result<(KeyPair, PrivateKeyDer<'static>), Error>;
 
 	/// Hash `input` with `algorithm`.
 	fn hash(&self, algorithm: HashAlgorithm, input: &[u8]) -> HashOutput;

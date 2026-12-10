@@ -97,7 +97,7 @@ impl CaBuilder {
 	}
 	/// build `Ca` Certificate.
 	pub fn build(self) -> Result<Ca, rcgen::Error> {
-		let (key_pair, key_der) = KeyPair::generate_for(self.alg.into())?;
+		let (key_pair, key_der) = KeyPair::generate_for(self.alg.into(), provider())?;
 		Ok(Ca {
 			issuer: CertifiedIssuer::self_signed(self.params, key_pair, provider())?,
 			key_der,
@@ -193,7 +193,7 @@ impl EndEntityBuilder {
 	}
 	/// build `EndEntity` Certificate.
 	pub fn build(self, issuer: &Ca) -> Result<EndEntity, rcgen::Error> {
-		let (key_pair, key_der) = KeyPair::generate_for(self.alg.into())?;
+		let (key_pair, key_der) = KeyPair::generate_for(self.alg.into(), provider())?;
 		let cert = self
 			.params
 			.signed_by(&key_pair, &issuer.issuer, provider())?;
@@ -492,18 +492,19 @@ mod tests {
 
 	#[test]
 	fn key_pair_algorithm_to_keypair() -> anyhow::Result<()> {
-		let (keypair, _) = KeyPair::generate_for(KeyPairAlgorithm::Ed25519.into())?;
+		let (keypair, _) = KeyPair::generate_for(KeyPairAlgorithm::Ed25519.into(), provider())?;
 		assert!(keypair.is_compatible(&rcgen::ED25519));
 
-		let (keypair, _) = KeyPair::generate_for(KeyPairAlgorithm::EcdsaP256.into())?;
+		let (keypair, _) = KeyPair::generate_for(KeyPairAlgorithm::EcdsaP256.into(), provider())?;
 		assert!(keypair.is_compatible(&rcgen::ECDSA_P256_SHA256));
 
-		let (keypair, _) = KeyPair::generate_for(KeyPairAlgorithm::EcdsaP384.into())?;
+		let (keypair, _) = KeyPair::generate_for(KeyPairAlgorithm::EcdsaP384.into(), provider())?;
 		assert!(keypair.is_compatible(&rcgen::ECDSA_P384_SHA384));
 
 		#[cfg(feature = "aws_lc_rs")]
 		{
-			let (keypair, _) = KeyPair::generate_for(KeyPairAlgorithm::EcdsaP521.into())?;
+			let (keypair, _) =
+				KeyPair::generate_for(KeyPairAlgorithm::EcdsaP521.into(), provider())?;
 			assert!(keypair.is_compatible(&rcgen::ECDSA_P521_SHA512));
 		}
 
