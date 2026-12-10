@@ -110,7 +110,7 @@ impl GeneralName {
 		Ok(subject_alt_names)
 	}
 
-	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+	#[cfg(all(feature = "x509-parser", any(test, feature = "crypto")))]
 	pub(crate) fn try_from_general(
 		name: &x509_parser::extensions::GeneralName<'_>,
 	) -> Result<Self, Error> {
