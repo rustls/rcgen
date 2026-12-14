@@ -8,7 +8,7 @@
 
 use pki_types::PrivateKeyDer;
 
-use crate::{Error, KeyPair, KeyPairAlgorithm, PublicKeyData, RsaKeySize, SignatureAlgorithm};
+use crate::{Error, KeyPairAlgorithm, PublicKeyData, RsaKeySize, SignatureAlgorithm, SigningKey};
 
 /// AWS-LC-based cryptography provider.
 #[cfg(any(feature = "aws_lc_rs", feature = "fips"))]
@@ -37,16 +37,16 @@ pub trait CryptoProvider: std::fmt::Debug + Send + Sync {
 		&self,
 		key_der: &PrivateKeyDer<'_>,
 		algorithm: Option<&'static KeyPairAlgorithm>,
-	) -> Result<KeyPair, Error>;
+	) -> Result<Box<dyn SigningKey + Send + Sync>, Error>;
 
-	/// Generate a key pair for `algorithm`, returning it along with its private key.
+	/// Generate a key for `algorithm`, returning it along with its private key.
 	///
 	/// `key_size` selects an explicit RSA key size. It must be `None` for non-RSA algorithms.
 	fn generate(
 		&self,
 		algorithm: &'static KeyPairAlgorithm,
 		key_size: Option<RsaKeySize>,
-	) -> Result<(KeyPair, PrivateKeyDer<'static>), Error>;
+	) -> Result<(Box<dyn SigningKey + Send + Sync>, PrivateKeyDer<'static>), Error>;
 
 	/// Hash `input` with `algorithm`.
 	fn hash(&self, algorithm: HashAlgorithm, input: &[u8]) -> HashOutput;

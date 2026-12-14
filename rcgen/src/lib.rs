@@ -79,7 +79,7 @@ pub use extension::{
 mod key_pair;
 #[cfg(feature = "pem")]
 pub use key_pair::serialize_private_key_pem;
-pub use key_pair::{KeyPair, PublicKeyData, RsaKeySize, SigningKey, SubjectPublicKeyInfo};
+pub use key_pair::{PublicKeyData, RsaKeySize, SigningKey, SubjectPublicKeyInfo};
 
 mod sign_algo;
 pub use sign_algo::algo::*;
@@ -143,8 +143,14 @@ println!("{}", serialize_private_key_pem(&private_key).unwrap());
 pub fn generate_simple_self_signed(
 	subject_alt_names: impl Into<Vec<String>>,
 	provider: &dyn CryptoProvider,
-) -> Result<(CertifiedKey<KeyPair>, PrivateKeyDer<'static>), Error> {
-	let (signing_key, private_key) = KeyPair::generate(provider)?;
+) -> Result<
+	(
+		CertifiedKey<Box<dyn SigningKey + Send + Sync>>,
+		PrivateKeyDer<'static>,
+	),
+	Error,
+> {
+	let (signing_key, private_key) = provider.generate(&ECDSA_P384_SHA384, None)?;
 	let cert = CertificateParams::new(subject_alt_names)?.self_signed(&signing_key, provider)?;
 	Ok((CertifiedKey { cert, signing_key }, private_key))
 }

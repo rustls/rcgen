@@ -15,8 +15,8 @@ use super::{CryptoProvider, HashAlgorithm, HashOutput};
 use crate::error::ExternalError;
 use crate::sign_algo::algo::*;
 use crate::{
-	key_alg, sig_alg, Error, KeyPair, KeyPairAlgorithm, PublicKeyAlgorithm, PublicKeyData,
-	RsaKeySize, SignatureAlgorithm, SigningKey,
+	key_alg, sig_alg, Error, KeyPairAlgorithm, PublicKeyAlgorithm, PublicKeyData, RsaKeySize,
+	SignatureAlgorithm, SigningKey,
 };
 
 /// Return rcgen's built-in AWS-LC provider.
@@ -52,7 +52,7 @@ impl CryptoProvider for AwsLcProvider {
 		&self,
 		key_der: &PrivateKeyDer<'_>,
 		algorithm: Option<&'static KeyPairAlgorithm>,
-	) -> Result<KeyPair, Error> {
+	) -> Result<Box<dyn SigningKey + Send + Sync>, Error> {
 		match algorithm {
 			Some(alg) => from_der_and_sign_algo(key_der, alg),
 			None => from_der(key_der),
@@ -63,7 +63,7 @@ impl CryptoProvider for AwsLcProvider {
 		&self,
 		algorithm: &'static KeyPairAlgorithm,
 		key_size: Option<RsaKeySize>,
-	) -> Result<(KeyPair, PrivateKeyDer<'static>), Error> {
+	) -> Result<(Box<dyn SigningKey + Send + Sync>, PrivateKeyDer<'static>), Error> {
 		match key_size {
 			Some(key_size) => generate_rsa_for(algorithm, key_size),
 			None => generate_for(algorithm),
@@ -82,7 +82,7 @@ impl CryptoProvider for AwsLcProvider {
 
 fn generate_for(
 	alg: &'static KeyPairAlgorithm,
-) -> Result<(KeyPair, PrivateKeyDer<'static>), Error> {
+) -> Result<(Box<dyn SigningKey + Send + Sync>, PrivateKeyDer<'static>), Error> {
 	let rng = &SystemRandom::new();
 
 	match SignAlgo::new(alg)? {
@@ -90,7 +90,7 @@ fn generate_for(
 			let key_pair_doc = EcdsaKeyPair::generate_pkcs8(sign_alg, rng)._err()?;
 			Ok((
 				KeyPairKind::Ec(EcdsaKeyPair::from_pkcs8(sign_alg, key_pair_doc.as_ref())._err()?)
-					.into_key_pair(alg),
+					.into_signing_key(alg),
 				PrivateKeyDer::Pkcs8(key_pair_doc.as_ref().to_vec().into()),
 			))
 		},
@@ -98,14 +98,14 @@ fn generate_for(
 			let key_pair_doc = Ed25519KeyPair::generate_pkcs8(rng)._err()?;
 			Ok((
 				KeyPairKind::Ed(Ed25519KeyPair::from_pkcs8(key_pair_doc.as_ref())._err()?)
-					.into_key_pair(alg),
+					.into_signing_key(alg),
 				PrivateKeyDer::Pkcs8(key_pair_doc.as_ref().to_vec().into()),
 			))
 		},
 		SignAlgo::PqDsa(sign_alg) => {
 			let key_pair = PqdsaKeyPair::generate(sign_alg)._err()?;
 			let der = PrivateKeyDer::Pkcs8(key_pair.to_pkcs8v1()._err()?.as_ref().to_vec().into());
-			Ok((KeyPairKind::Pq(key_pair).into_key_pair(alg), der))
+			Ok((KeyPairKind::Pq(key_pair).into_signing_key(alg), der))
 		},
 		SignAlgo::Rsa(sign_alg) => generate_rsa_inner(alg, sign_alg, KeySize::Rsa2048),
 	}
@@ -114,7 +114,7 @@ fn generate_for(
 fn generate_rsa_for(
 	alg: &'static KeyPairAlgorithm,
 	key_size: RsaKeySize,
-) -> Result<(KeyPair, PrivateKeyDer<'static>), Error> {
+) -> Result<(Box<dyn SigningKey + Send + Sync>, PrivateKeyDer<'static>), Error> {
 	match SignAlgo::new(alg)? {
 		SignAlgo::Rsa(sign_alg) => {
 			let key_size = match key_size {
@@ -132,17 +132,20 @@ fn generate_rsa_inner(
 	alg: &'static KeyPairAlgorithm,
 	sign_alg: &'static dyn RsaEncoding,
 	key_size: KeySize,
-) -> Result<(KeyPair, PrivateKeyDer<'static>), Error> {
+) -> Result<(Box<dyn SigningKey + Send + Sync>, PrivateKeyDer<'static>), Error> {
 	let key_pair = RsaKeyPair::generate(key_size)._err()?;
 	let der = PrivateKeyDer::Pkcs8(key_pair.as_der()._err()?.as_ref().to_vec().into());
 
-	Ok((KeyPairKind::Rsa(key_pair, sign_alg).into_key_pair(alg), der))
+	Ok((
+		KeyPairKind::Rsa(key_pair, sign_alg).into_signing_key(alg),
+		der,
+	))
 }
 
 fn from_der_and_sign_algo(
 	key: &PrivateKeyDer<'_>,
 	alg: &'static KeyPairAlgorithm,
-) -> Result<KeyPair, Error> {
+) -> Result<Box<dyn SigningKey + Send + Sync>, Error> {
 	let is_pkcs8 = matches!(key, PrivateKeyDer::Pkcs8(_));
 
 	let rsa_key_pair_from = if is_pkcs8 {
@@ -170,10 +173,10 @@ fn from_der_and_sign_algo(
 		SignAlgo::PqDsa(_) => return Err(Error::CouldNotParseKeyPair),
 	};
 
-	Ok(kind.into_key_pair(alg))
+	Ok(kind.into_signing_key(alg))
 }
 
-fn from_der(key: &PrivateKeyDer<'_>) -> Result<KeyPair, Error> {
+fn from_der(key: &PrivateKeyDer<'_>) -> Result<Box<dyn SigningKey + Send + Sync>, Error> {
 	let is_pkcs8 = matches!(key, PrivateKeyDer::Pkcs8(_));
 
 	let der = key.secret_der();
@@ -212,7 +215,7 @@ fn from_der(key: &PrivateKeyDer<'_>) -> Result<KeyPair, Error> {
 		return Err(Error::CouldNotParseKeyPair);
 	};
 
-	Ok(kind.into_key_pair(alg))
+	Ok(kind.into_signing_key(alg))
 }
 
 /// A key pair variant
@@ -229,8 +232,8 @@ enum KeyPairKind {
 }
 
 impl KeyPairKind {
-	fn into_key_pair(self, alg: &'static KeyPairAlgorithm) -> KeyPair {
-		KeyPair::from_signing_key(Box::new(AwsLcSigningKey { kind: self, alg }))
+	fn into_signing_key(self, alg: &'static KeyPairAlgorithm) -> Box<dyn SigningKey + Send + Sync> {
+		Box::new(AwsLcSigningKey { kind: self, alg })
 	}
 }
 
@@ -449,15 +452,25 @@ mod tests {
 	fn ml_dsa_round_trip() {
 		let provider = default_provider();
 		for algorithm in [&ML_DSA_44, &ML_DSA_65, &ML_DSA_87] {
-			let (_, der) = KeyPair::generate_for(algorithm, provider).unwrap();
+			let (_, der) = provider.generate(algorithm, None).unwrap();
 			let private_key = PrivatePkcs8KeyDer::from(der.secret_der());
 
-			let loaded =
-				KeyPair::from_pkcs8_der_and_sign_algo(&private_key, algorithm, provider).unwrap();
-			assert!(loaded.is_compatible(algorithm));
+			let loaded = provider
+				.load_private_key(
+					&PrivateKeyDer::Pkcs8(private_key.clone_key()),
+					Some(algorithm),
+				)
+				.unwrap();
+			assert_eq!(
+				(loaded.key_algorithm(), loaded.algorithm()),
+				(algorithm.key_algorithm(), algorithm.signature_algorithm())
+			);
 
-			let detected = KeyPair::from_der(&der, provider).unwrap();
-			assert!(detected.is_compatible(algorithm));
+			let detected = provider.load_private_key(&der, None).unwrap();
+			assert_eq!(
+				(detected.key_algorithm(), detected.algorithm()),
+				(algorithm.key_algorithm(), algorithm.signature_algorithm())
+			);
 
 			let message = b"stable ML-DSA provider";
 			let signature = loaded.sign(message).unwrap();

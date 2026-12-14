@@ -2,7 +2,7 @@ use std::fs;
 
 use rcgen::{
 	date_time_ymd, serialize_private_key_pem, CertificateParams, DistinguishedName, DnType,
-	GeneralName, KeyPair,
+	GeneralName, ECDSA_P384_SHA384,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -22,7 +22,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 		GeneralName::DnsName("localhost".try_into()?),
 	];
 
-	let (key_pair, key_der) = KeyPair::generate(provider)?;
+	let (key_pair, key_der) = provider.generate(&ECDSA_P384_SHA384, None)?;
 	let cert = params.self_signed(&key_pair, provider)?;
 
 	let pem_serialized = cert.pem();

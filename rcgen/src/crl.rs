@@ -30,7 +30,7 @@ use crate::{
 /// issuer_params.basic_constraints = Some(BasicConstraints::Ca(PathLenConstraint::Unconstrained));
 /// issuer_params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::DigitalSignature, KeyUsagePurpose::CrlSign];
 /// let provider = rcgen::crypto::aws_lc_rs::default_provider();
-/// let (key_pair, _) = KeyPair::generate(provider).unwrap();
+/// let (key_pair, _) = provider.generate(&ECDSA_P384_SHA384, None).unwrap();
 /// let issuer = Issuer::new(issuer_params, key_pair);
 ///
 /// // Describe a revoked certificate.
@@ -458,8 +458,8 @@ mod tests {
 
 	use super::*;
 	use crate::{
-		date_time_ymd, test_provider, BasicConstraints, CertificateParams, KeyPair,
-		PathLenConstraint,
+		date_time_ymd, test_provider, BasicConstraints, CertificateParams, PathLenConstraint,
+		ECDSA_P384_SHA384,
 	};
 
 	#[test]
@@ -518,7 +518,7 @@ mod tests {
 		.unwrap()
 	}
 
-	fn test_issuer() -> Issuer<'static, KeyPair> {
+	fn test_issuer() -> Issuer<'static, Box<dyn SigningKey + Send + Sync>> {
 		let mut issuer_params =
 			CertificateParams::new(vec!["crl.issuer.example.com".to_string()]).unwrap();
 		issuer_params.serial_number = Some(SerialNumber::from(9999u64));
@@ -529,6 +529,12 @@ mod tests {
 			KeyUsagePurpose::DigitalSignature,
 			KeyUsagePurpose::CrlSign,
 		];
-		Issuer::new(issuer_params, KeyPair::generate(test_provider()).unwrap().0)
+		Issuer::new(
+			issuer_params,
+			test_provider()
+				.generate(&ECDSA_P384_SHA384, None)
+				.unwrap()
+				.0,
+		)
 	}
 }

@@ -119,7 +119,7 @@ mod test_x509_custom_ext {
 
 #[cfg(feature = "x509-parser")]
 mod test_csr_custom_attributes {
-	use rcgen::{Attribute, CertificateParams, KeyPair};
+	use rcgen::{Attribute, CertificateParams, ECDSA_P384_SHA384};
 	use x509_parser::der_parser::Oid;
 	use x509_parser::prelude::{FromDer, X509CertificationRequest};
 
@@ -154,7 +154,9 @@ mod test_csr_custom_attributes {
 
 		// Serialize a DER-encoded CSR
 		let params = CertificateParams::default();
-		let (key_pair, _) = KeyPair::generate(verify_tests::provider()).unwrap();
+		let (key_pair, _) = verify_tests::provider()
+			.generate(&ECDSA_P384_SHA384, None)
+			.unwrap();
 		let csr = params
 			.serialize_request_with_attributes(&key_pair, vec![challenge_password_attribute])
 			.unwrap();
@@ -560,14 +562,16 @@ mod test_parse_crl_dps {
 
 #[cfg(feature = "x509-parser")]
 mod test_csr_extension_request {
-	use rcgen::{CertificateParams, ExtendedKeyUsagePurpose, KeyPair, KeyUsagePurpose};
+	use rcgen::{CertificateParams, ExtendedKeyUsagePurpose, KeyUsagePurpose, ECDSA_P384_SHA384};
 	use x509_parser::prelude::{FromDer, ParsedExtension, X509CertificationRequest};
 
 	#[test]
 	fn dont_write_sans_extension_if_no_sans_are_present() {
 		let mut params = CertificateParams::default();
 		params.key_usages.push(KeyUsagePurpose::DigitalSignature);
-		let (key_pair, _) = KeyPair::generate(verify_tests::provider()).unwrap();
+		let (key_pair, _) = verify_tests::provider()
+			.generate(&ECDSA_P384_SHA384, None)
+			.unwrap();
 		let csr = params.serialize_request(&key_pair).unwrap();
 		let (_, parsed_csr) = X509CertificationRequest::from_der(csr.der()).unwrap();
 		assert!(!parsed_csr
@@ -582,7 +586,9 @@ mod test_csr_extension_request {
 		params
 			.extended_key_usages
 			.push(ExtendedKeyUsagePurpose::ClientAuth);
-		let (key_pair, _) = KeyPair::generate(verify_tests::provider()).unwrap();
+		let (key_pair, _) = verify_tests::provider()
+			.generate(&ECDSA_P384_SHA384, None)
+			.unwrap();
 		let csr = params.serialize_request(&key_pair).unwrap();
 		let (_, parsed_csr) = X509CertificationRequest::from_der(csr.der()).unwrap();
 		let requested_extensions = parsed_csr
@@ -599,8 +605,8 @@ mod test_csr_extension_request {
 #[cfg(feature = "x509-parser")]
 mod test_csr {
 	use rcgen::{
-		CertificateParams, CertificateSigningRequestParams, ExtendedKeyUsagePurpose, KeyPair,
-		KeyUsagePurpose, PublicKeyData,
+		CertificateParams, CertificateSigningRequestParams, ExtendedKeyUsagePurpose,
+		KeyUsagePurpose, PublicKeyData, ECDSA_P384_SHA384,
 	};
 
 	#[test]
@@ -649,7 +655,9 @@ mod test_csr {
 
 	fn generate_and_test_parsed_csr(params: &CertificateParams) {
 		// Generate a key pair for the CSR
-		let (key_pair, _) = KeyPair::generate(verify_tests::provider()).unwrap();
+		let (key_pair, _) = verify_tests::provider()
+			.generate(&ECDSA_P384_SHA384, None)
+			.unwrap();
 		// Serialize the CSR into DER from the given parameters
 		let csr = params.serialize_request(&key_pair).unwrap();
 		// Parse the CSR we just serialized

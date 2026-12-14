@@ -4,7 +4,7 @@ use pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
 use rcgen::crypto::{CryptoProvider, HashAlgorithm, HashOutput};
 use rcgen::{
 	BasicConstraints, CertificateParams, CertificateRevocationListParams, Error, Issuer,
-	KeyIdMethod, KeyPair, KeyPairAlgorithm, PathLenConstraint, PublicKeyAlgorithm, PublicKeyData,
+	KeyIdMethod, KeyPairAlgorithm, PathLenConstraint, PublicKeyAlgorithm, PublicKeyData,
 	RsaKeySize, SerialNumber, SignatureAlgorithm, SigningKey, ED25519, RSA_PKCS1_SHA256,
 };
 
@@ -34,7 +34,7 @@ impl CryptoProvider for TestBackend {
 		&self,
 		algorithm: &'static KeyPairAlgorithm,
 		key_size: Option<RsaKeySize>,
-	) -> Result<(KeyPair, PrivateKeyDer<'static>), Error> {
+	) -> Result<(Box<dyn SigningKey + Send + Sync>, PrivateKeyDer<'static>), Error> {
 		if let Some(key_size) = key_size {
 			assert_eq!(key_size, RsaKeySize::_3072);
 			RSA_GENERATIONS.fetch_add(1, Ordering::Relaxed);
@@ -51,7 +51,7 @@ impl CryptoProvider for TestBackend {
 		&self,
 		_key_der: &PrivateKeyDer<'_>,
 		algorithm: Option<&'static KeyPairAlgorithm>,
-	) -> Result<KeyPair, Error> {
+	) -> Result<Box<dyn SigningKey + Send + Sync>, Error> {
 		LOADS.fetch_add(1, Ordering::Relaxed);
 		Ok(test_key_pair(algorithm.unwrap_or(&ED25519)))
 	}
@@ -98,20 +98,21 @@ impl SigningKey for TestSigningKey {
 	}
 }
 
-fn test_key_pair(algorithm: &'static KeyPairAlgorithm) -> KeyPair {
-	KeyPair::from_signing_key(Box::new(TestSigningKey {
+fn test_key_pair(algorithm: &'static KeyPairAlgorithm) -> Box<dyn SigningKey + Send + Sync> {
+	Box::new(TestSigningKey {
 		algorithm,
 		public_key: [7; 32],
-	}))
+	})
 }
 
 #[test]
 fn explicit_provider_covers_all_rcgen_crypto() {
 	let custom_provider = provider();
-	let (key, _) = KeyPair::generate_for(&ED25519, custom_provider).unwrap();
+	let (key, _) = custom_provider.generate(&ED25519, None).unwrap();
 	assert_eq!(GENERATIONS.load(Ordering::Relaxed), 1);
 	assert_eq!(
-		KeyPair::generate_rsa_for(&RSA_PKCS1_SHA256, RsaKeySize::_3072, custom_provider)
+		custom_provider
+			.generate(&RSA_PKCS1_SHA256, Some(RsaKeySize::_3072))
 			.unwrap_err(),
 		Error::KeyGenerationUnavailable
 	);
@@ -135,9 +136,13 @@ fn explicit_provider_covers_all_rcgen_crypto() {
 	assert!(!crl.der().is_empty());
 
 	let fake_der = PrivatePkcs8KeyDer::from(vec![0x30, 0x00]);
-	let loaded =
-		KeyPair::from_pkcs8_der_and_sign_algo(&fake_der, &ED25519, custom_provider).unwrap();
-	assert!(loaded.is_compatible(&ED25519));
+	let loaded = custom_provider
+		.load_private_key(&PrivateKeyDer::Pkcs8(fake_der.clone_key()), Some(&ED25519))
+		.unwrap();
+	assert_eq!(
+		(loaded.key_algorithm(), loaded.algorithm()),
+		(ED25519.key_algorithm(), ED25519.signature_algorithm())
+	);
 	assert_eq!(LOADS.load(Ordering::Relaxed), 1);
 
 	#[cfg(feature = "x509-parser")]

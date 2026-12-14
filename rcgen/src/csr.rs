@@ -17,7 +17,7 @@ use crate::{Certificate, CertificateParams, Error, Issuer, SigningKey, SubjectPu
 /// A new certificate signing request is created by filling out a [`CertificateParams`] object
 /// and then calling [`CertificateParams::serialize_request()`] or
 /// [`CertificateParams::serialize_request_with_attributes()`] with a
-/// [`crate::KeyPair`] (or other [`SigningKey`] capable trait).
+/// [`SigningKey`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CertificateSigningRequest {
 	pub(crate) der: CertificateSigningRequestDer<'static>,
@@ -224,14 +224,14 @@ mod tests {
 
 	use crate::{
 		test_provider, BasicConstraints, CertificateParams, CertificateSigningRequestParams,
-		ExtendedKeyUsagePurpose, KeyPair, KeyUsagePurpose, PathLenConstraint,
+		ExtendedKeyUsagePurpose, KeyUsagePurpose, PathLenConstraint, ECDSA_P384_SHA384,
 	};
 
 	#[test]
 	fn dont_write_sans_extension_if_no_sans_are_present() {
 		let mut params = CertificateParams::default();
 		params.key_usages.push(KeyUsagePurpose::DigitalSignature);
-		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
+		let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
 		let csr = params.serialize_request(&key_pair).unwrap();
 		let (_, parsed_csr) = X509CertificationRequest::from_der(csr.der()).unwrap();
 		assert!(!parsed_csr
@@ -246,7 +246,7 @@ mod tests {
 		params
 			.extended_key_usages
 			.push(ExtendedKeyUsagePurpose::ClientAuth);
-		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
+		let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
 		let csr = params.serialize_request(&key_pair).unwrap();
 		let (_, parsed_csr) = X509CertificationRequest::from_der(csr.der()).unwrap();
 		let requested_extensions = parsed_csr
@@ -267,7 +267,7 @@ mod tests {
 			basic_constraints: Some(BasicConstraints::EndEntity),
 			..Default::default()
 		};
-		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
+		let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
 		let csr = params.serialize_request(&key_pair).unwrap();
 		let (_, parsed_csr) = X509CertificationRequest::from_der(csr.der()).unwrap();
 		let requested_extensions = parsed_csr
@@ -290,7 +290,7 @@ mod tests {
 			basic_constraints: Some(BasicConstraints::Ca(PathLenConstraint::Constrained(10))),
 			..Default::default()
 		};
-		let (key_pair, _) = KeyPair::generate(test_provider()).unwrap();
+		let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
 		let csr = params.serialize_request(&key_pair).unwrap();
 		let csr_de = CertificateSigningRequestParams::from_der(csr.der(), test_provider()).unwrap();
 
@@ -303,7 +303,7 @@ mod tests {
 			key_alg, sig_alg, Error, PublicKeyData, SigningKey, SubjectPublicKeyInfo, ED25519,
 		};
 
-		let (key, _) = KeyPair::generate_for(&ED25519, test_provider()).unwrap();
+		let (key, _) = test_provider().generate(&ED25519, None).unwrap();
 		// An Ed25519 key whose SPKI claims to be P-256, which rcgen won't produce itself
 		let spki = SubjectPublicKeyInfo {
 			alg: &key_alg::ECDSA_P256,

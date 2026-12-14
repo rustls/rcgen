@@ -2,8 +2,8 @@ use pki_types::PrivateKeyDer;
 use rcgen::{
 	BasicConstraints, Certificate, CertificateParams, CertificateRevocationList,
 	CertificateRevocationListParams, CrlDistributionPoint, CrlIssuingDistributionPoint, CrlScope,
-	CryptoProvider, DnType, Issuer, KeyIdMethod, KeyPair, KeyUsagePurpose, PathLenConstraint,
-	RevocationReason, RevokedCertParams, SerialNumber,
+	CryptoProvider, DnType, Issuer, KeyIdMethod, KeyUsagePurpose, PathLenConstraint,
+	RevocationReason, RevokedCertParams, SerialNumber, SigningKey, ECDSA_P384_SHA384,
 };
 use time::{Duration, OffsetDateTime};
 
@@ -62,7 +62,11 @@ YPTHy8SWRA2sMII3ArhHJ8A=
 -----END PRIVATE KEY-----
 "#;
 
-pub fn default_params() -> (CertificateParams, KeyPair, PrivateKeyDer<'static>) {
+pub fn default_params() -> (
+	CertificateParams,
+	Box<dyn SigningKey + Send + Sync>,
+	PrivateKeyDer<'static>,
+) {
 	let mut params =
 		CertificateParams::new(vec!["crabs.crabs".to_string(), "localhost".to_string()]).unwrap();
 	params
@@ -72,7 +76,7 @@ pub fn default_params() -> (CertificateParams, KeyPair, PrivateKeyDer<'static>) 
 		.distinguished_name
 		.push(DnType::CommonName, "Master CA");
 
-	let (key_pair, key_der) = KeyPair::generate(provider()).unwrap();
+	let (key_pair, key_der) = provider().generate(&ECDSA_P384_SHA384, None).unwrap();
 	(params, key_pair, key_der)
 }
 

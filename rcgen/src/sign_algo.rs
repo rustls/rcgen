@@ -326,15 +326,14 @@ pub mod sig_alg {
 	};
 }
 
-/// A public-key and signature-algorithm configuration for [`KeyPair`].
+/// A public-key and signature-algorithm configuration for keys from a [`CryptoProvider`].
 ///
 /// A `KeyPairAlgorithm` pairs the [`PublicKeyAlgorithm`] used to encode a
 /// key's `SubjectPublicKeyInfo` with the [`SignatureAlgorithm`] used by that
-/// key to produce signatures. It is used when generating or loading rcgen's
-/// built-in [`KeyPair`] implementation and selects the corresponding primitive
-/// from the selected [`CryptoProvider`].
+/// key to produce signatures. It is used when generating or loading a key
+/// through a [`CryptoProvider`], which selects the corresponding primitive.
 ///
-/// This type describes configurations known to [`KeyPair`], not every
+/// This type describes configurations known to rcgen, not every
 /// combination usable through the [`SigningKey`] interface. A custom
 /// [`SigningKey`] reports its public-key and signature algorithms separately
 /// and may support compatible combinations for which rcgen defines no
@@ -345,7 +344,6 @@ pub mod sig_alg {
 /// provider can generate or load such a key.
 ///
 /// [`CryptoProvider`]: crate::CryptoProvider
-/// [`KeyPair`]: crate::KeyPair
 /// [`SigningKey`]: crate::SigningKey
 #[derive(Clone, Copy)]
 pub struct KeyPairAlgorithm {
@@ -365,6 +363,7 @@ impl KeyPairAlgorithm {
 		self.signature
 	}
 
+	#[cfg(test)]
 	pub(crate) const ALGORITHMS: &[&KeyPairAlgorithm] = &[
 		&algo::RSA_PKCS1_SHA256,
 		&algo::RSA_PKCS1_SHA384,

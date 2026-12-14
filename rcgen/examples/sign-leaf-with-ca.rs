@@ -1,7 +1,8 @@
 use rcgen::DnValue::PrintableString;
 use rcgen::{
 	BasicConstraints, Certificate, CertificateParams, CryptoProvider, DnType,
-	ExtendedKeyUsagePurpose, Issuer, KeyPair, KeyUsagePurpose, PathLenConstraint,
+	ExtendedKeyUsagePurpose, Issuer, KeyUsagePurpose, PathLenConstraint, SigningKey,
+	ECDSA_P384_SHA384,
 };
 use time::{Duration, OffsetDateTime};
 
@@ -18,7 +19,12 @@ fn main() {
 	println!("ca certificate: {ca_cert_pem}");
 }
 
-fn new_ca(provider: &dyn CryptoProvider) -> (Certificate, Issuer<'static, KeyPair>) {
+fn new_ca(
+	provider: &dyn CryptoProvider,
+) -> (
+	Certificate,
+	Issuer<'static, Box<dyn SigningKey + Send + Sync>>,
+) {
 	let mut params =
 		CertificateParams::new(Vec::default()).expect("empty subject alt name can't produce error");
 	let (yesterday, tomorrow) = validity_period();
@@ -37,12 +43,15 @@ fn new_ca(provider: &dyn CryptoProvider) -> (Certificate, Issuer<'static, KeyPai
 	params.not_before = yesterday;
 	params.not_after = tomorrow;
 
-	let (key_pair, _) = KeyPair::generate(provider).unwrap();
+	let (key_pair, _) = provider.generate(&ECDSA_P384_SHA384, None).unwrap();
 	let cert = params.self_signed(&key_pair, provider).unwrap();
 	(cert, Issuer::new(params, key_pair))
 }
 
-fn new_end_entity(issuer: &Issuer<'static, KeyPair>, provider: &dyn CryptoProvider) -> Certificate {
+fn new_end_entity(
+	issuer: &Issuer<'static, Box<dyn SigningKey + Send + Sync>>,
+	provider: &dyn CryptoProvider,
+) -> Certificate {
 	let name = "entity.other.host";
 	let mut params = CertificateParams::new(vec![name.into()]).expect("we know the name is valid");
 	let (yesterday, tomorrow) = validity_period();
@@ -55,7 +64,7 @@ fn new_end_entity(issuer: &Issuer<'static, KeyPair>, provider: &dyn CryptoProvid
 	params.not_before = yesterday;
 	params.not_after = tomorrow;
 
-	let (key_pair, _) = KeyPair::generate(provider).unwrap();
+	let (key_pair, _) = provider.generate(&ECDSA_P384_SHA384, None).unwrap();
 	params.signed_by(&key_pair, issuer, provider).unwrap()
 }
 

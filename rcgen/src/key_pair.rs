@@ -2,240 +2,18 @@ use std::fmt;
 
 #[cfg(feature = "pem")]
 use pem::Pem;
-use pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
+#[cfg(feature = "pem")]
+use pki_types::PrivateKeyDer;
 #[cfg(feature = "x509-parser")]
 use x509_parser::prelude::FromDer;
 use yasna::{DERWriter, DERWriterSeq};
 
-use crate::crypto::CryptoProvider;
 #[cfg(feature = "pem")]
 use crate::error::ExternalError;
-use crate::sign_algo::algo::*;
-use crate::sign_algo::{KeyPairAlgorithm, PublicKeyAlgorithm, SignatureAlgorithm};
+use crate::sign_algo::{PublicKeyAlgorithm, SignatureAlgorithm};
 use crate::Error;
 #[cfg(feature = "pem")]
 use crate::ENCODE_CONFIG;
-
-/// A key pair used to sign certificates and CSRs
-///
-/// The cryptographic implementation is supplied by the selected [`CryptoProvider`].
-pub struct KeyPair {
-	pub(crate) signing_key: Box<dyn SigningKey + Send + Sync>,
-}
-
-impl fmt::Debug for KeyPair {
-	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-		f.debug_struct("KeyPair")
-			.field("alg", &self.algorithm())
-			.finish()
-	}
-}
-
-impl KeyPair {
-	/// Construct a key pair from a provider-specific signing key.
-	///
-	/// This constructor is intended for implementations of [`CryptoProvider`].
-	pub fn from_signing_key(signing_key: Box<dyn SigningKey + Send + Sync>) -> Self {
-		Self { signing_key }
-	}
-
-	/// Generate a new random [`ECDSA_P384_SHA384`] key pair using `provider`.
-	pub fn generate(
-		provider: &dyn CryptoProvider,
-	) -> Result<(Self, PrivateKeyDer<'static>), Error> {
-		Self::generate_for(&ECDSA_P384_SHA384, provider)
-	}
-
-	/// Generate a new random key pair for the specified key pair algorithm
-	///
-	/// Use [`Self::generate`] to generate a key pair with the default algorithm.
-	/// If passed an RSA algorithm, it depends on the provider whether we return
-	/// a generated key or an error for key generation being unavailable.
-	/// Currently, the built-in `aws-lc-rs` provider supports RSA key generation.
-	pub fn generate_for(
-		alg: &'static KeyPairAlgorithm,
-		provider: &dyn CryptoProvider,
-	) -> Result<(Self, PrivateKeyDer<'static>), Error> {
-		provider.generate(alg, None)
-	}
-
-	/// Generates a new random RSA key pair for the specified key size
-	///
-	/// If passed an algorithm that is not RSA, it will return
-	/// [`Error::KeyGenerationUnavailable`].
-	///
-	/// It depends on the selected provider whether RSA key generation is available.
-	pub fn generate_rsa_for(
-		alg: &'static KeyPairAlgorithm,
-		key_size: RsaKeySize,
-		provider: &dyn CryptoProvider,
-	) -> Result<(Self, PrivateKeyDer<'static>), Error> {
-		provider.generate(alg, Some(key_size))
-	}
-
-	/// Parses a PEM-encoded private key and determines its key pair algorithm.
-	///
-	/// The accepted private-key encodings depend on the selected provider.
-	///
-	/// The built-in providers accept PKCS#8 "PRIVATE KEY" blocks. The built-in `aws_lc_rs`
-	/// provider recognizes ML-DSA keys in that format and also accepts PKCS#1 "RSA PRIVATE KEY"
-	/// and SEC1 "EC PRIVATE KEY" blocks.
-	#[cfg(feature = "pem")]
-	pub fn from_pem(pem_str: &str, provider: &dyn CryptoProvider) -> Result<Self, Error> {
-		let private_key = pem::parse(pem_str)._err()?;
-		let private_key: &[_] = private_key.contents();
-		Self::from_der(
-			&PrivateKeyDer::try_from(private_key).map_err(|_| Error::CouldNotParseKeyPair)?,
-			provider,
-		)
-	}
-
-	/// Obtains a key pair from a PKCS#8 PEM block using the specified [`KeyPairAlgorithm`].
-	///
-	/// The PEM block is labeled "PRIVATE KEY". Its contents are parsed by
-	/// [`Self::from_pkcs8_der_and_sign_algo`].
-	#[cfg(feature = "pem")]
-	pub fn from_pkcs8_pem_and_sign_algo(
-		pem_str: &str,
-		alg: &'static KeyPairAlgorithm,
-		provider: &dyn CryptoProvider,
-	) -> Result<Self, Error> {
-		let private_key = pem::parse(pem_str)._err()?;
-		let private_key_der: &[_] = private_key.contents();
-		Self::from_pkcs8_der_and_sign_algo(
-			&PrivatePkcs8KeyDer::from(private_key_der),
-			alg,
-			provider,
-		)
-	}
-
-	/// Obtains the key pair from a DER formatted key using the specified [`KeyPairAlgorithm`]
-	///
-	/// Use [`from_der`](Self::from_der) when the provider should determine the appropriate
-	/// [`KeyPairAlgorithm`]. Use this function when multiple key pair algorithms fit the same
-	/// key and you need to select one precisely.
-	///
-	/// [`rustls_pemfile::private_key()`] is often used to obtain a [`PrivateKeyDer`] from PEM
-	/// input. If the obtained [`PrivateKeyDer`] is a `Pkcs8` variant, you can use its contents
-	/// as input for this function. Alternatively, if you already have a byte slice containing DER,
-	/// it can trivially be converted into [`PrivatePkcs8KeyDer`] using the [`Into`] trait.
-	///
-	/// [`rustls_pemfile::private_key()`]: https://docs.rs/rustls-pemfile/latest/rustls_pemfile/fn.private_key.html
-	/// [`PrivateKeyDer`]: https://docs.rs/rustls-pki-types/latest/rustls_pki_types/enum.PrivateKeyDer.html
-	pub fn from_pkcs8_der_and_sign_algo(
-		pkcs8: &PrivatePkcs8KeyDer<'_>,
-		alg: &'static KeyPairAlgorithm,
-		provider: &dyn CryptoProvider,
-	) -> Result<Self, Error> {
-		provider.load_private_key(&PrivateKeyDer::Pkcs8(pkcs8.clone_key()), Some(alg))
-	}
-
-	/// Obtains the key pair from a PEM formatted key
-	/// using the specified [`KeyPairAlgorithm`]
-	///
-	/// The accepted private-key encodings depend on the selected provider.
-	///
-	/// The built-in providers accept PKCS#8 "PRIVATE KEY" blocks. The built-in `aws_lc_rs`
-	/// provider supports ML-DSA keys in that format. It also accepts "RSA PRIVATE KEY" and
-	/// "EC PRIVATE KEY" blocks. See [`Self::from_der_and_sign_algo`].
-	#[cfg(feature = "pem")]
-	pub fn from_pem_and_sign_algo(
-		pem_str: &str,
-		alg: &'static KeyPairAlgorithm,
-		provider: &dyn CryptoProvider,
-	) -> Result<Self, Error> {
-		let private_key = pem::parse(pem_str)._err()?;
-		let private_key: &[_] = private_key.contents();
-		Self::from_der_and_sign_algo(
-			&PrivateKeyDer::try_from(private_key).map_err(|_| Error::CouldNotParseKeyPair)?,
-			alg,
-			provider,
-		)
-	}
-
-	/// Obtains the key pair from a DER formatted key
-	/// using the specified [`KeyPairAlgorithm`]
-	///
-	/// The accepted [`PrivateKeyDer`] variants depend on the selected provider. The built-in
-	/// `aws_lc_rs` provider supports PKCS#8 (including ML-DSA keys), PKCS#1, and SEC1 keys.
-	///
-	/// Use [`from_der`](Self::from_der) when the provider should determine the appropriate
-	/// [`KeyPairAlgorithm`]. Use this function when multiple key pair algorithms fit the same
-	/// key and you need to select one precisely.
-	///
-	/// You can use [`rustls_pemfile::private_key`] to get the `key` input. If
-	/// you already have a byte slice, just calling `try_into()` will convert it to a [`PrivateKeyDer`].
-	///
-	/// [`rustls_pemfile::private_key`]: https://docs.rs/rustls-pemfile/latest/rustls_pemfile/fn.private_key.html
-	pub fn from_der_and_sign_algo(
-		key: &PrivateKeyDer<'_>,
-		alg: &'static KeyPairAlgorithm,
-		provider: &dyn CryptoProvider,
-	) -> Result<Self, Error> {
-		provider.load_private_key(key, Some(alg))
-	}
-
-	/// Obtains the key pair from a DER formatted key using `provider`.
-	///
-	/// The provider determines the correct [`KeyPairAlgorithm`] for the key.
-	pub fn from_der(key: &PrivateKeyDer<'_>, provider: &dyn CryptoProvider) -> Result<Self, Error> {
-		provider.load_private_key(key, None)
-	}
-
-	/// Get the raw public key of this key pair
-	///
-	/// The returned bytes are the contents of the X.509 SubjectPublicKeyInfo
-	/// `subjectPublicKey` BIT STRING, matching [`PublicKeyData::der_bytes`]. This is also the
-	/// public-key format passed to
-	/// [`CryptoProvider::verify`].
-	pub fn public_key_raw(&self) -> &[u8] {
-		self.der_bytes()
-	}
-
-	/// Check if this key pair can be used with the given key pair algorithm
-	pub fn is_compatible(&self, alg: &KeyPairAlgorithm) -> bool {
-		self.key_algorithm() == alg.key_algorithm() && self.algorithm() == alg.signature_algorithm()
-	}
-
-	/// Returns (possibly multiple) compatible [`KeyPairAlgorithm`]'s
-	/// that the key can be used with
-	pub fn compatible_algs(&self) -> impl Iterator<Item = &'static KeyPairAlgorithm> + '_ {
-		KeyPairAlgorithm::ALGORITHMS
-			.iter()
-			.copied()
-			.filter(|alg| self.is_compatible(alg))
-	}
-
-	/// Return the key pair's public key in PEM format
-	///
-	/// The returned string can be interpreted with `openssl pkey --inform PEM -pubout -pubin -text`
-	#[cfg(feature = "pem")]
-	pub fn public_key_pem(&self) -> String {
-		let contents = self.subject_public_key_info();
-		let p = Pem::new("PUBLIC KEY", contents);
-		pem::encode_config(&p, ENCODE_CONFIG)
-	}
-}
-
-impl SigningKey for KeyPair {
-	fn sign(&self, msg: &[u8]) -> Result<Vec<u8>, Error> {
-		self.signing_key.sign(msg)
-	}
-
-	fn algorithm(&self) -> &'static SignatureAlgorithm {
-		self.signing_key.algorithm()
-	}
-}
-
-impl PublicKeyData for KeyPair {
-	fn der_bytes(&self) -> &[u8] {
-		self.signing_key.der_bytes()
-	}
-
-	fn key_algorithm(&self) -> &'static PublicKeyAlgorithm {
-		self.signing_key.key_algorithm()
-	}
-}
 
 /// The key size used for RSA key generation
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
@@ -282,6 +60,24 @@ impl<S: SigningKey + ?Sized> SigningKey for &S {
 
 	fn algorithm(&self) -> &'static SignatureAlgorithm {
 		(*self).algorithm()
+	}
+}
+
+impl<S: SigningKey + ?Sized> SigningKey for Box<S> {
+	fn sign(&self, msg: &[u8]) -> Result<Vec<u8>, Error> {
+		(**self).sign(msg)
+	}
+
+	fn algorithm(&self) -> &'static SignatureAlgorithm {
+		(**self).algorithm()
+	}
+}
+
+impl fmt::Debug for dyn SigningKey + Send + Sync {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.debug_struct("SigningKey")
+			.field("alg", &self.algorithm())
+			.finish()
 	}
 }
 
@@ -357,6 +153,16 @@ impl<K: PublicKeyData + ?Sized> PublicKeyData for &K {
 	}
 }
 
+impl<K: PublicKeyData + ?Sized> PublicKeyData for Box<K> {
+	fn der_bytes(&self) -> &[u8] {
+		(**self).der_bytes()
+	}
+
+	fn key_algorithm(&self) -> &'static PublicKeyAlgorithm {
+		(**self).key_algorithm()
+	}
+}
+
 /// The public key data of a key pair
 pub trait PublicKeyData {
 	/// The public key data in DER format
@@ -403,8 +209,14 @@ mod test {
 		KeyPair as _, PqdsaKeyPair, UnparsedPublicKey, ML_DSA_44_SIGNING, ML_DSA_65_SIGNING,
 		ML_DSA_87_SIGNING,
 	};
+	#[cfg(feature = "pem")]
+	use pki_types::pem::PemObject;
+	use pki_types::PrivateKeyDer;
+	#[cfg(feature = "aws_lc_rs")]
+	use pki_types::PrivatePkcs8KeyDer;
 
 	use super::*;
+	use crate::sign_algo::algo::*;
 	use crate::test_provider;
 
 	#[cfg(all(feature = "x509-parser", feature = "pem"))]
@@ -419,8 +231,8 @@ mod test {
 			#[cfg(feature = "aws_lc_rs")]
 			&RSA_PKCS1_SHA256,
 		] {
-			let (kp, _) = KeyPair::generate_for(alg, test_provider()).expect("keygen");
-			let pem = kp.public_key_pem();
+			let (kp, _) = test_provider().generate(alg, None).expect("keygen");
+			let pem = pem::encode(&Pem::new("PUBLIC KEY", kp.subject_public_key_info()));
 			let der = kp.subject_public_key_info();
 
 			let pkd_pem = SubjectPublicKeyInfo::from_pem(&pem).expect("from pem");
@@ -438,9 +250,9 @@ mod test {
 
 	#[test]
 	fn test_algorithm() {
-		let (_, der) = KeyPair::generate_for(&ECDSA_P256_SHA256, test_provider()).unwrap();
+		let (_, der) = test_provider().generate(&ECDSA_P256_SHA256, None).unwrap();
 
-		let key_pair = KeyPair::from_der(&der, test_provider()).unwrap();
+		let key_pair = test_provider().load_private_key(&der, None).unwrap();
 		assert_eq!(key_pair.algorithm(), &crate::sig_alg::ECDSA_SHA256);
 		assert_eq!(key_pair.key_algorithm(), &crate::key_alg::ECDSA_P256);
 	}
@@ -456,22 +268,29 @@ mod test {
 			#[cfg(feature = "aws_lc_rs")]
 			&RSA_PKCS1_SHA256,
 		] {
-			let (key_pair, der) = KeyPair::generate_for(alg, test_provider()).unwrap();
+			let (key_pair, der) = test_provider().generate(alg, None).unwrap();
 			let PrivateKeyDer::Pkcs8(pkcs8) = &der else {
 				panic!("expected a PKCS#8 key");
 			};
 
-			let check = |kp: KeyPair| {
+			let check = |kp: Box<dyn SigningKey + Send + Sync>| {
 				assert_eq!(kp.der_bytes(), key_pair.der_bytes());
-				assert!(kp.compatible_algs().eq([alg]));
+				assert_eq!(
+					(kp.key_algorithm(), kp.algorithm()),
+					(alg.key_algorithm(), alg.signature_algorithm())
+				);
 			};
-			check(KeyPair::from_pkcs8_der_and_sign_algo(pkcs8, alg, test_provider()).unwrap());
-			check(KeyPair::from_der_and_sign_algo(&der, alg, test_provider()).unwrap());
+			check(
+				test_provider()
+					.load_private_key(&PrivateKeyDer::Pkcs8(pkcs8.clone_key()), Some(alg))
+					.unwrap(),
+			);
+			check(test_provider().load_private_key(&der, Some(alg)).unwrap());
 			#[cfg(feature = "pem")]
 			{
 				let pem = serialize_private_key_pem(&der).unwrap();
-				check(KeyPair::from_pkcs8_pem_and_sign_algo(&pem, alg, test_provider()).unwrap());
-				check(KeyPair::from_pem_and_sign_algo(&pem, alg, test_provider()).unwrap());
+				let der = PrivateKeyDer::from_pem_slice(pem.as_bytes()).unwrap();
+				check(test_provider().load_private_key(&der, Some(alg)).unwrap());
 			}
 		}
 	}
@@ -502,12 +321,18 @@ mod test {
 			let pkcs8 = PrivatePkcs8KeyDer::from(der.as_ref());
 			let public_key = original.public_key().as_ref();
 			for imported in [
-				KeyPair::from_pkcs8_der_and_sign_algo(&pkcs8, alg, test_provider()).unwrap(),
-				KeyPair::from_der(&PrivateKeyDer::Pkcs8(pkcs8.clone_key()), test_provider())
+				test_provider()
+					.load_private_key(&PrivateKeyDer::Pkcs8(pkcs8.clone_key()), Some(alg))
+					.unwrap(),
+				test_provider()
+					.load_private_key(&PrivateKeyDer::Pkcs8(pkcs8.clone_key()), None)
 					.unwrap(),
 			] {
-				assert!(imported.is_compatible(alg));
-				assert_eq!(imported.public_key_raw(), public_key);
+				assert_eq!(
+					(imported.key_algorithm(), imported.algorithm()),
+					(alg.key_algorithm(), alg.signature_algorithm())
+				);
+				assert_eq!(imported.der_bytes(), public_key);
 
 				let message = b"PKCS#8 round trip";
 				let sig = imported.sign(message).unwrap();
@@ -519,7 +344,8 @@ mod test {
 			for (other, ..) in algorithms {
 				if other != alg {
 					assert!(
-						KeyPair::from_pkcs8_der_and_sign_algo(&pkcs8, other, test_provider())
+						test_provider()
+							.load_private_key(&PrivateKeyDer::Pkcs8(pkcs8.clone_key()), Some(other))
 							.is_err(),
 						"{alg:?} key accepted as {other:?}"
 					);
@@ -532,8 +358,8 @@ mod test {
 	#[test]
 	fn ml_dsa_from_der_and_sign_algo() {
 		for alg in [&ML_DSA_44, &ML_DSA_65, &ML_DSA_87] {
-			let (original, der) = KeyPair::generate_for(alg, test_provider()).unwrap();
-			let imported = KeyPair::from_der_and_sign_algo(&der, alg, test_provider()).unwrap();
+			let (original, der) = test_provider().generate(alg, None).unwrap();
+			let imported = test_provider().load_private_key(&der, Some(alg)).unwrap();
 			assert_eq!(
 				imported.subject_public_key_info(),
 				original.subject_public_key_info()
@@ -545,12 +371,12 @@ mod test {
 	#[test]
 	fn ml_dsa_from_pem() {
 		for alg in [&ML_DSA_44, &ML_DSA_65, &ML_DSA_87] {
-			let (original, der) = KeyPair::generate_for(alg, test_provider()).unwrap();
+			let (original, der) = test_provider().generate(alg, None).unwrap();
 			let pem = serialize_private_key_pem(&der).unwrap();
+			let der = PrivateKeyDer::from_pem_slice(pem.as_bytes()).unwrap();
 			for imported in [
-				KeyPair::from_pem(&pem, test_provider()).unwrap(),
-				KeyPair::from_pem_and_sign_algo(&pem, alg, test_provider()).unwrap(),
-				KeyPair::from_pkcs8_pem_and_sign_algo(&pem, alg, test_provider()).unwrap(),
+				test_provider().load_private_key(&der, None).unwrap(),
+				test_provider().load_private_key(&der, Some(alg)).unwrap(),
 			] {
 				assert_eq!(
 					imported.subject_public_key_info(),
@@ -563,19 +389,21 @@ mod test {
 	#[cfg(feature = "aws_lc_rs")]
 	#[test]
 	fn ml_dsa_import_rejects_incompatible_keys() {
-		let (_, der) = KeyPair::generate_for(&ML_DSA_44, test_provider()).unwrap();
-		assert!(KeyPair::from_der_and_sign_algo(&der, &ML_DSA_65, test_provider()).is_err());
+		let (_, der) = test_provider().generate(&ML_DSA_44, None).unwrap();
+		assert!(test_provider()
+			.load_private_key(&der, Some(&ML_DSA_65))
+			.is_err());
 
 		for key in [
 			PrivateKeyDer::Pkcs1(der.secret_der().into()),
 			PrivateKeyDer::Sec1(der.secret_der().into()),
 		] {
 			assert!(matches!(
-				KeyPair::from_der(&key, test_provider()),
+				test_provider().load_private_key(&key, None),
 				Err(Error::CouldNotParseKeyPair)
 			));
 			assert!(matches!(
-				KeyPair::from_der_and_sign_algo(&key, &ML_DSA_44, test_provider()),
+				test_provider().load_private_key(&key, Some(&ML_DSA_44)),
 				Err(Error::CouldNotParseKeyPair)
 			));
 		}
@@ -583,7 +411,7 @@ mod test {
 
 	#[test]
 	fn test_mismatched_signature_algorithm() {
-		struct Mismatched(KeyPair);
+		struct Mismatched(Box<dyn SigningKey + Send + Sync>);
 
 		impl PublicKeyData for Mismatched {
 			fn der_bytes(&self) -> &[u8] {
@@ -605,7 +433,7 @@ mod test {
 			}
 		}
 
-		let (key_pair, _) = KeyPair::generate_for(&ECDSA_P256_SHA256, test_provider()).unwrap();
+		let (key_pair, _) = test_provider().generate(&ECDSA_P256_SHA256, None).unwrap();
 		let result =
 			crate::CertificateParams::default().self_signed(&Mismatched(key_pair), test_provider());
 		assert_eq!(result.unwrap_err(), Error::SignatureAlgorithmMismatch);
@@ -615,7 +443,7 @@ mod test {
 	#[test]
 	fn test_unsupported_algorithm() {
 		assert!(matches!(
-			KeyPair::generate_for(&ECDSA_P521_SHA512, test_provider()),
+			test_provider().generate(&ECDSA_P521_SHA512, None),
 			Err(Error::KeyPairAlgorithmUnavailable)
 		));
 	}
