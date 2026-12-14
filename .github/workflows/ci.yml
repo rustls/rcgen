@@ -46,10 +46,8 @@ jobs:
                   components: clippy
             - uses: Swatinem/rust-cache@v2
             # `fips` and `aws_lc_rs_unstable` cannot be used together, so avoid `--all-features`
-            - run: cargo clippy --no-default-features --features ring,pem,x509-parser --all-targets
-            # rustls-cert-gen require either aws_lc_rs or ring feature
+            # rustls-cert-gen requires the aws_lc_rs feature
             - run: cargo clippy -p rcgen --no-default-features --all-targets
-            - run: cargo clippy --no-default-features --features ring --all-targets
             - run: cargo clippy --no-default-features --features aws_lc_rs,pem,x509-parser --all-targets
             - run: cargo clippy --no-default-features --features aws_lc_rs_unstable,pem,x509-parser --all-targets
             - run: cargo clippy --no-default-features --features aws_lc_rs --all-targets
@@ -70,10 +68,6 @@ jobs:
               uses: dtolnay/rust-toolchain@master
               with:
                   toolchain: ${{ matrix.toolchain }}
-            - name: cargo doc (ring)
-              run: cargo doc --no-default-features --features ring,pem,x509-parser --document-private-items
-              env:
-                  RUSTDOCFLAGS: ${{ matrix.toolchain == 'nightly' && '-Dwarnings --cfg=rcgen_docsrs' || '-Dwarnings' }}
             - name: cargo doc (aws_lc_rs_unstable)
               run: cargo doc --features aws_lc_rs_unstable,pem,x509-parser --document-private-items
               env:
@@ -97,9 +91,6 @@ jobs:
                   toolchain: nightly-2026-03-20
                   # ^ sync with https://github.com/awslabs/cargo-check-external-types/blob/main/rust-toolchain.toml
             - run: cargo install --locked cargo-check-external-types
-            - name: run cargo-check-external-types for rcgen/
-              working-directory: rcgen/
-              run: cargo check-external-types --no-default-features --features ring,pem,x509-parser
             - name: run cargo-check-external-types for rcgen/
               working-directory: rcgen/
               run: cargo check-external-types --features aws_lc_rs_unstable,pem,x509-parser
@@ -126,7 +117,6 @@ jobs:
             - uses: dtolnay/rust-toolchain@master
               with:
                   toolchain: 1.88.0
-            - run: cargo check --locked --lib --no-default-features --features ring,pem,x509-parser
             - run: cargo check --locked --lib --features aws_lc_rs_unstable
             - run: cargo check --locked --lib --features fips
 
@@ -155,9 +145,7 @@ jobs:
               run: cargo test
             - name: Run the tests with x509-parser enabled
               run: cargo test --features x509-parser
-            - name: Run the tests with the ring backend
-              run: cargo test --no-default-features --features ring,pem,x509-parser
-              # rustls-cert-gen require either aws_lc_rs or ring feature
+              # rustls-cert-gen requires the aws_lc_rs feature
             - name: Run the tests with no features enabled
               run: cargo test -p rcgen --no-default-features
 
@@ -189,8 +177,6 @@ jobs:
               run: cargo test
             - name: Run the tests with x509-parser enabled
               run: cargo test --features x509-parser
-            - name: Run the tests with the ring backend
-              run: cargo test --no-default-features --features ring,pem,x509-parser
             - name: Test rcgen with x509-parser and no crypto backend
               # Use -p rcgen to keep other workspace members from enabling rcgen/pem and x509-parser/verify.
               run: cargo test -p rcgen --no-default-features --features x509-parser

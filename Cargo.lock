@@ -818,7 +818,6 @@ dependencies = [
  "aws-lc-rs",
  "openssl",
  "pem",
- "ring",
  "rustls-pki-types",
  "time",
  "x509-parser",
@@ -906,7 +905,6 @@ dependencies = [
  "bpaf",
  "pem",
  "rcgen",
- "ring",
  "rustls-pki-types",
  "x509-parser",
 ]

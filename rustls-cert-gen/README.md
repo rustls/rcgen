@@ -25,8 +25,5 @@ For a complete list of supported options:
 
 #### What signature schemes are available?
 
-Both providers support `--ed25519`, `--ecdsa-p256`, and `--ecdsa-p384`
-(the default). The default aws-lc-rs provider also supports `--rsa`,
-`--ecdsa-p521`, `--ml-dsa44`, `--ml-dsa65`, and `--ml-dsa87`.
-
-Build with `--no-default-features --features ring` to use ring.
+`--ed25519`, `--ecdsa-p256`, `--ecdsa-p384` (the default), `--ecdsa-p521`, `--rsa`,
+`--ml-dsa44`, `--ml-dsa65`, and `--ml-dsa87`.

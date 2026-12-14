@@ -15,7 +15,6 @@ default = ["aws_lc_rs"]
 aws_lc_rs = ["dep:aws-lc-rs", "rcgen/aws_lc_rs", "aws-lc-rs/aws-lc-sys"]
 aws_lc_rs_unstable = ["rcgen/aws_lc_rs_unstable"]
 fips = ["dep:aws-lc-rs", "rcgen/aws_lc_rs", "aws-lc-rs/fips"]
-ring = ["dep:ring", "rcgen/ring"]
 
 [dependencies]
 anyhow = { workspace = true }
@@ -24,7 +23,6 @@ bpaf = { workspace = true }
 pem = { workspace = true }
 pki-types = { workspace = true }
 rcgen = { version = "0.15", path = "../rcgen", default-features = false, features = ["pem"] }
-ring = { workspace = true, optional = true }
 
 [dev-dependencies]
 assert_fs = { workspace = true }

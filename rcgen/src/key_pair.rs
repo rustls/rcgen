@@ -107,11 +107,6 @@ impl KeyPair {
 			},
 			#[cfg(feature = "aws_lc_rs")]
 			SignAlgo::Rsa(sign_alg) => Self::generate_rsa_inner(alg, sign_alg, KeySize::Rsa2048),
-			// Ring doesn't have RSA key generation yet:
-			// https://github.com/briansmith/ring/issues/219
-			// https://github.com/briansmith/ring/pull/733
-			#[cfg(all(feature = "ring", not(feature = "aws_lc_rs")))]
-			SignAlgo::Rsa(_sign_alg) => Err(Error::KeyGenerationUnavailable),
 		}
 	}
 
@@ -262,14 +257,6 @@ impl KeyPair {
 		key: &PrivateKeyDer<'_>,
 		alg: &'static KeyPairAlgorithm,
 	) -> Result<Self, Error> {
-		#[cfg(all(feature = "ring", not(feature = "aws_lc_rs")))]
-		{
-			if let PrivateKeyDer::Pkcs8(key) = key {
-				Self::from_pkcs8_der_and_sign_algo(key, alg)
-			} else {
-				Err(Error::CouldNotParseKeyPair)
-			}
-		}
 		#[cfg(feature = "aws_lc_rs")]
 		{
 			let is_pkcs8 = matches!(key, PrivateKeyDer::Pkcs8(_));
@@ -421,34 +408,6 @@ impl TryFrom<&PrivateKeyDer<'_>> for KeyPair {
 	type Error = Error;
 
 	fn try_from(key: &PrivateKeyDer) -> Result<KeyPair, Error> {
-		#[cfg(all(feature = "ring", not(feature = "aws_lc_rs")))]
-		let (kind, alg) = {
-			let PrivateKeyDer::Pkcs8(pkcs8) = key else {
-				return Err(Error::CouldNotParseKeyPair);
-			};
-			let pkcs8 = pkcs8.secret_pkcs8_der();
-			let rng = SystemRandom::new();
-			let (kind, alg) = if let Ok(edkp) = Ed25519KeyPair::from_pkcs8_maybe_unchecked(pkcs8) {
-				(KeyPairKind::Ed(edkp), &ED25519)
-			} else if let Ok(eckp) =
-				ecdsa_from_pkcs8(&signature::ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8, &rng)
-			{
-				(KeyPairKind::Ec(eckp), &ECDSA_P256_SHA256)
-			} else if let Ok(eckp) =
-				ecdsa_from_pkcs8(&signature::ECDSA_P384_SHA384_ASN1_SIGNING, pkcs8, &rng)
-			{
-				(KeyPairKind::Ec(eckp), &ECDSA_P384_SHA384)
-			} else if let Ok(rsakp) = RsaKeyPair::from_pkcs8(pkcs8) {
-				(
-					KeyPairKind::Rsa(rsakp, &signature::RSA_PKCS1_SHA256),
-					&RSA_PKCS1_SHA256,
-				)
-			} else {
-				return Err(Error::CouldNotParseKeyPair);
-			};
-
-			(kind, alg)
-		};
 		#[cfg(feature = "aws_lc_rs")]
 		let (kind, alg) = {
 			let is_pkcs8 = matches!(key, PrivateKeyDer::Pkcs8(_));
