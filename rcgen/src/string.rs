@@ -564,8 +564,8 @@ impl UniversalString {
 	}
 }
 
-impl TryFrom<&str> for UniversalString {
-	type Error = Error;
+impl core::str::FromStr for UniversalString {
+	type Err = Error;
 
 	/// Converts a `&str` to a [`UniversalString`].
 	///
@@ -573,7 +573,7 @@ impl TryFrom<&str> for UniversalString {
 	/// See [`UniversalString`] documentation for more information.
 	///
 	/// The result is allocated on the heap.
-	fn try_from(value: &str) -> Result<Self, Self::Error> {
+	fn from_str(value: &str) -> Result<Self, Self::Err> {
 		let capacity = value.len().checked_mul(4).ok_or_else(|| {
 			Error::InvalidAsn1String(InvalidAsn1String::UniversalString(value.to_string()))
 		})?;
@@ -602,7 +602,7 @@ impl TryFrom<String> for UniversalString {
 	///
 	/// Parsing a `UniversalString` allocates memory since the UTF-8 to UTF-32 conversion requires a memory allocation.
 	fn try_from(value: String) -> Result<Self, Self::Error> {
-		value.as_str().try_into()
+		str::parse(value.as_str())
 	}
 }
 
