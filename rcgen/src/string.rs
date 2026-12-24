@@ -498,11 +498,11 @@ impl FromStr for BmpString {
 ///
 /// # Examples
 ///
-/// You can create a `UniversalString` from [a literal string][`&str`] with [`UniversalString::try_from`]:
+/// You can create a `UniversalString` from [a literal string][`&str`] with [`str::parse`]:
 ///
 /// ```
 /// use rcgen::string::UniversalString;
-/// let hello = UniversalString::try_from("hello").unwrap();
+/// let hello: UniversalString = str::parse("hello").unwrap();
 /// ```
 ///
 /// # Supported characters
@@ -530,7 +530,7 @@ impl UniversalString {
 	///
 	/// ```
 	/// use rcgen::string::UniversalString;
-	/// let s = UniversalString::try_from("hello").unwrap();
+	/// let s: UniversalString = str::parse("hello").unwrap();
 	///
 	/// assert_eq!(&[0, 0, 0, 104, 0, 0, 0, 101, 0, 0, 0, 108, 0, 0, 0, 108, 0, 0, 0, 111], s.as_bytes());
 	/// ```
@@ -664,7 +664,7 @@ mod tests {
 			0x00, 0x74, 0x00, 0x00, 0x00, 0x65,
 		];
 		const EXAMPLE_UTF8: &str = "CertificateTemplate";
-		let universal_string = UniversalString::try_from(EXAMPLE_UTF8).unwrap();
+		let universal_string: UniversalString = str::parse(EXAMPLE_UTF8).unwrap();
 		assert_eq!(universal_string.as_bytes(), EXPECTED_BYTES);
 	}
 }
