@@ -17,7 +17,6 @@ aws-lc-rs = { workspace = true, optional = true }
 pem = { workspace = true, optional = true }
 pki-types = { workspace = true }
 rcgen = { path = "../rcgen", default-features = false, features = ["pem", "x509-parser"] }
-ring = { workspace = true }
 time = { workspace = true }
 x509-parser = { workspace = true, features = ["verify"], optional = true }
 yasna = { workspace = true }
