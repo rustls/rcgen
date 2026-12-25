@@ -8,13 +8,12 @@ use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time};
 use yasna::models::ObjectIdentifier;
 use yasna::Tag;
 
+use crate::crypto::{CryptoProvider, HashAlgorithm};
 use crate::csr::CertificateSigningRequest;
 use crate::extension::{
 	AuthorityKeyIdentifier, Extensions, NonEmptySlice, SubjectAlternativeName, SubjectKeyIdentifier,
 };
 use crate::key_pair::{serialize_public_key_der, sign_der, PublicKeyData};
-#[cfg(feature = "crypto")]
-use crate::ring_like::digest;
 #[cfg(feature = "pem")]
 use crate::ENCODE_CONFIG;
 use crate::{
@@ -106,10 +105,7 @@ impl Default for CertificateParams {
 			crl_distribution_points: Vec::new(),
 			custom_extensions: Vec::new(),
 			use_authority_key_identifier_extension: false,
-			#[cfg(feature = "crypto")]
 			key_identifier_method: KeyIdMethod::Sha256,
-			#[cfg(not(feature = "crypto"))]
-			key_identifier_method: KeyIdMethod::PreSpecified(Vec::new()),
 		}
 	}
 }
@@ -149,9 +145,10 @@ impl CertificateParams {
 		&self,
 		public_key: &impl PublicKeyData,
 		issuer: &Issuer<'_, impl SigningKey>,
+		provider: &dyn CryptoProvider,
 	) -> Result<Certificate, Error> {
 		Ok(Certificate {
-			der: self.serialize_der_with_signer(public_key, issuer)?,
+			der: self.serialize_der_with_signer(public_key, issuer, provider)?,
 		})
 	}
 
@@ -159,18 +156,26 @@ impl CertificateParams {
 	///
 	/// The returned [`Certificate`] may be serialized using [`Certificate::der`] and
 	/// [`Certificate::pem`].
-	pub fn self_signed(&self, signing_key: &impl SigningKey) -> Result<Certificate, Error> {
+	pub fn self_signed(
+		&self,
+		signing_key: &impl SigningKey,
+		provider: &dyn CryptoProvider,
+	) -> Result<Certificate, Error> {
 		let issuer = Issuer::from_params(self, signing_key);
 		Ok(Certificate {
-			der: self.serialize_der_with_signer(signing_key, &issuer)?,
+			der: self.serialize_der_with_signer(signing_key, &issuer, provider)?,
 		})
 	}
 
 	/// Calculates a subject key identifier for the certificate subject's public key.
 	/// This key identifier is used in the SubjectKeyIdentifier X.509v3 extension.
-	pub fn key_identifier(&self, key: &impl PublicKeyData) -> Vec<u8> {
+	pub fn key_identifier(
+		&self,
+		key: &impl PublicKeyData,
+		provider: &dyn CryptoProvider,
+	) -> Vec<u8> {
 		self.key_identifier_method
-			.derive(key.subject_public_key_info())
+			.derive(key.subject_public_key_info(), provider)
 	}
 
 	#[cfg(all(test, feature = "x509-parser"))]
@@ -328,9 +333,10 @@ impl CertificateParams {
 		&self,
 		pub_key: &K,
 		issuer: &Issuer<'_, impl SigningKey>,
+		provider: &dyn CryptoProvider,
 	) -> Result<CertificateDer<'static>, Error> {
 		let pub_key_spki = pub_key.subject_public_key_info();
-		let extensions = self.extensions(&pub_key_spki, issuer)?;
+		let extensions = self.extensions(&pub_key_spki, issuer, provider)?;
 		let der = sign_der(&issuer.signing_key, |writer| {
 			// Write version
 			writer.next().write_tagged(Tag::context(0), |writer| {
@@ -340,18 +346,11 @@ impl CertificateParams {
 			if let Some(ref serial) = self.serial_number {
 				writer.next().write_bigint_bytes(serial.as_ref(), true);
 			} else {
-				#[cfg(feature = "crypto")]
-				{
-					let hash = digest::digest(&digest::SHA256, pub_key.der_bytes());
-					// RFC 5280 specifies at most 20 bytes for a serial number
-					let mut sl = hash.as_ref()[0..20].to_vec();
-					sl[0] &= 0x7f; // MSB must be 0 to ensure encoding bignum in 20 bytes
-					writer.next().write_bigint_bytes(&sl, true);
-				}
-				#[cfg(not(feature = "crypto"))]
-				if self.serial_number.is_none() {
-					return Err(Error::MissingSerialNumber);
-				}
+				let hash = provider.hash(HashAlgorithm::Sha256, pub_key.der_bytes());
+				// RFC 5280 specifies at most 20 bytes for a serial number
+				let mut sl = hash.as_ref()[0..20].to_vec();
+				sl[0] &= 0x7f; // MSB must be 0 to ensure encoding bignum in 20 bytes
+				writer.next().write_bigint_bytes(&sl, true);
 			};
 			// Write signature algorithm
 			issuer
@@ -389,11 +388,12 @@ impl CertificateParams {
 		&self,
 		pub_key_spki: &[u8],
 		issuer: &Issuer<'_, impl SigningKey>,
+		provider: &dyn CryptoProvider,
 	) -> Result<Extensions<'_>, Error> {
 		let mut exts = Extensions::default();
 
 		if self.use_authority_key_identifier_extension {
-			exts.push(AuthorityKeyIdentifier::from(issuer))?;
+			exts.push(AuthorityKeyIdentifier::new(issuer, provider))?;
 		}
 
 		exts.push_if_some(SubjectAlternativeName::from_params(self))?;
@@ -407,6 +407,7 @@ impl CertificateParams {
 		exts.push(SubjectKeyIdentifier::new(
 			&self.key_identifier_method,
 			pub_key_spki,
+			provider,
 		))?;
 		exts.push_if_some(self.basic_constraints)?;
 
@@ -516,7 +517,7 @@ pub fn date_time_ymd(year: i32, month: u8, day: u8) -> OffsetDateTime {
 	primitive_dt.assume_utc()
 }
 
-#[cfg(all(test, feature = "crypto"))]
+#[cfg(all(test, any(feature = "aws_lc_rs", feature = "fips")))]
 mod tests {
 	#[cfg(feature = "x509-parser")]
 	use std::net::Ipv4Addr;
@@ -531,7 +532,7 @@ mod tests {
 	use crate::DnValue;
 	#[cfg(feature = "x509-parser")]
 	use crate::GeneralSubtree;
-	use crate::{KeyPair, PathLenConstraint};
+	use crate::{test_provider, PathLenConstraint, ECDSA_P384_SHA384};
 
 	#[cfg(feature = "x509-parser")]
 	#[test]
@@ -539,7 +540,7 @@ mod tests {
 		use x509_parser::extensions::ParsedExtension;
 		use x509_parser::prelude::FromDer;
 
-		let (key, _) = KeyPair::generate().unwrap();
+		let (key, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
 		for include_ku in [false, true] {
 			for include_eku in [false, true] {
 				let mut params = CertificateParams::new(vec!["example.com".into()]).unwrap();
@@ -551,7 +552,7 @@ mod tests {
 						.extended_key_usages
 						.push(ExtendedKeyUsagePurpose::ServerAuth);
 				}
-				let cert = params.self_signed(&key).unwrap();
+				let cert = params.self_signed(&key, test_provider()).unwrap();
 				let (_, parsed) = x509_parser::parse_x509_certificate(cert.der()).unwrap();
 				assert_eq!(parsed.key_usage().unwrap().is_some(), include_ku);
 				assert_eq!(parsed.extended_key_usage().unwrap().is_some(), include_eku);
@@ -591,7 +592,7 @@ mod tests {
 	#[cfg(feature = "x509-parser")]
 	#[test]
 	fn name_constraints_preserve_each_nonempty_subtree_list() {
-		let (key, _) = KeyPair::generate().unwrap();
+		let (key, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
 		for include_permitted in [false, true] {
 			for include_excluded in [false, true] {
 				let permitted = if include_permitted {
@@ -614,7 +615,7 @@ mod tests {
 					name_constraints: constraints,
 					..CertificateParams::default()
 				};
-				let cert = params.self_signed(&key).unwrap();
+				let cert = params.self_signed(&key, test_provider()).unwrap();
 				let (_, parsed) = x509_parser::parse_x509_certificate(cert.der()).unwrap();
 				let constraints = parsed.name_constraints().unwrap();
 				if !include_permitted && !include_excluded {
@@ -638,8 +639,8 @@ mod tests {
 	#[test]
 	fn basic_constraints_absent_for_no_ca() {
 		let params = CertificateParams::default();
-		let (key, _) = KeyPair::generate().unwrap();
-		let cert = params.self_signed(&key).unwrap();
+		let (key, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
+		let cert = params.self_signed(&key, test_provider()).unwrap();
 		let (_, parsed) = x509_parser::parse_x509_certificate(cert.der()).unwrap();
 		assert!(parsed.basic_constraints().unwrap().is_none());
 		let csr = params.serialize_request(&key).unwrap();
@@ -672,8 +673,8 @@ mod tests {
 		};
 
 		// Make the cert
-		let (key_pair, _) = KeyPair::generate().unwrap();
-		let cert = params.self_signed(&key_pair).unwrap();
+		let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
+		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		// Parse it
 		let (_rem, cert) = x509_parser::parse_x509_certificate(cert.der()).unwrap();
@@ -709,8 +710,8 @@ mod tests {
 		};
 
 		// Make the cert
-		let (key_pair, _) = KeyPair::generate().unwrap();
-		let cert = params.self_signed(&key_pair).unwrap();
+		let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
+		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		// Parse it
 		let (_rem, cert) = x509_parser::parse_x509_certificate(cert.der()).unwrap();
@@ -739,8 +740,8 @@ mod tests {
 		// RFC 5280 §4.2.1.2 describes the SKI as a SHOULD for end entity
 		// certificates, so we expect it to be present for end entity certs too.
 		let params = CertificateParams::default();
-		let (key_pair, _) = KeyPair::generate().unwrap();
-		let cert = params.self_signed(&key_pair).unwrap();
+		let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
+		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		let (_rem, cert) = x509_parser::parse_x509_certificate(cert.der()).unwrap();
 		let ski = cert
@@ -752,7 +753,7 @@ mod tests {
 				_ => None,
 			})
 			.unwrap();
-		assert_eq!(ski, params.key_identifier(&key_pair));
+		assert_eq!(ski, params.key_identifier(&key_pair, test_provider()));
 	}
 
 	#[test]
@@ -767,8 +768,8 @@ mod tests {
 			..CertificateParams::default()
 		};
 
-		let (key_pair, _) = KeyPair::generate().unwrap();
-		let cert = params.self_signed(&key_pair).unwrap();
+		let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
+		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		let (_rem, cert) = x509_parser::parse_x509_certificate(cert.der()).unwrap();
 		assert!(cert.key_usage().unwrap().is_some());
@@ -786,8 +787,8 @@ mod tests {
 			..CertificateParams::default()
 		};
 
-		let (key_pair, _) = KeyPair::generate().unwrap();
-		let cert = params.self_signed(&key_pair).unwrap();
+		let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
+		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		let (_rem, cert) = x509_parser::parse_x509_certificate(cert.der()).unwrap();
 		assert!(cert.iter_extensions().any(|ext| matches!(
@@ -807,8 +808,8 @@ mod tests {
 		};
 
 		// Make the cert
-		let (key_pair, _) = KeyPair::generate().unwrap();
-		let cert = params.self_signed(&key_pair).unwrap();
+		let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
+		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		// Parse it
 		let (_rem, cert) = x509_parser::parse_x509_certificate(cert.der()).unwrap();
@@ -841,8 +842,8 @@ mod tests {
 		};
 
 		// Make the cert
-		let (key_pair, _) = KeyPair::generate().unwrap();
-		let cert = params.self_signed(&key_pair).unwrap();
+		let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
+		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		// Parse it
 		let (_rem, cert) = x509_parser::parse_x509_certificate(cert.der()).unwrap();
@@ -868,8 +869,8 @@ mod tests {
 		};
 
 		// Make the cert
-		let (key_pair, _) = KeyPair::generate().unwrap();
-		let cert = params.self_signed(&key_pair).unwrap();
+		let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
+		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		// Parse it
 		let (_rem, cert) = x509_parser::parse_x509_certificate(cert.der()).unwrap();
@@ -889,16 +890,20 @@ mod tests {
 		#[test]
 		#[cfg(windows)]
 		fn test_windows_line_endings() {
-			let (key_pair, _) = KeyPair::generate().unwrap();
-			let cert = CertificateParams::default().self_signed(&key_pair).unwrap();
+			let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
+			let cert = CertificateParams::default()
+				.self_signed(&key_pair, test_provider())
+				.unwrap();
 			assert!(cert.pem().contains("\r\n"));
 		}
 
 		#[test]
 		#[cfg(not(windows))]
 		fn test_not_windows_line_endings() {
-			let (key_pair, _) = KeyPair::generate().unwrap();
-			let cert = CertificateParams::default().self_signed(&key_pair).unwrap();
+			let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
+			let cert = CertificateParams::default()
+				.self_signed(&key_pair, test_provider())
+				.unwrap();
 			assert!(!cert.pem().contains('\r'));
 		}
 	}
@@ -910,8 +915,8 @@ mod tests {
 		let mut params = CertificateParams::default();
 		let other_name = GeneralName::OtherName((vec![1, 2, 3, 4], "Foo".into()));
 		params.subject_alt_names.push(other_name.clone());
-		let (key_pair, _) = KeyPair::generate().unwrap();
-		let cert = params.self_signed(&key_pair).unwrap();
+		let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
+		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		// We should be able to parse the certificate with x509-parser.
 		assert!(x509_parser::parse_x509_certificate(cert.der()).is_ok());
@@ -940,8 +945,8 @@ mod tests {
 			email_address_dn_type.clone(),
 			email_address_dn_value.clone(),
 		);
-		let (key_pair, _) = KeyPair::generate().unwrap();
-		let cert = params.self_signed(&key_pair).unwrap();
+		let (key_pair, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
+		let cert = params.self_signed(&key_pair, test_provider()).unwrap();
 
 		// We should be able to parse the certificate with x509-parser.
 		assert!(x509_parser::parse_x509_certificate(cert.der()).is_ok());
@@ -965,7 +970,7 @@ mod tests {
 		let ip_san = GeneralName::IpAddress(IpAddr::V4(ip));
 
 		let mut params = CertificateParams::new(vec!["crabs".to_owned()]).unwrap();
-		let (ca_key, _) = KeyPair::generate().unwrap();
+		let (ca_key, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
 
 		// Add the SAN we want to test the parsing for
 		params.subject_alt_names.push(ip_san.clone());
@@ -974,7 +979,7 @@ mod tests {
 		params.basic_constraints = Some(BasicConstraints::Ca(PathLenConstraint::Unconstrained));
 
 		// Serialize our cert that has our chosen san, so we can testing parsing/deserializing it.
-		let cert = params.self_signed(&ca_key).unwrap();
+		let cert = params.self_signed(&ca_key, test_provider()).unwrap();
 
 		let actual = CertificateParams::from_ca_cert_der(cert.der()).unwrap();
 		assert!(actual.subject_alt_names.contains(&ip_san));
@@ -986,7 +991,12 @@ mod tests {
 
 		#[test]
 		fn load_ca_and_sign_cert() {
-			let ca_kp = KeyPair::from_pem(CA_KEY_PEM).unwrap();
+			let ca_kp = test_provider()
+				.load_private_key(
+					&pki_types::PrivateKeyDer::from_pem_slice(CA_KEY_PEM.as_bytes()).unwrap(),
+					None,
+				)
+				.unwrap();
 			let ca = Issuer::from_ca_cert_pem(CA_CERT_PEM, ca_kp).unwrap();
 			let ca_ski = vec![
 				0x97, 0xD4, 0x76, 0xA1, 0x9B, 0x1A, 0x71, 0x35, 0x2A, 0xC7, 0xF4, 0xA1, 0x84, 0x12,
@@ -1013,12 +1023,12 @@ mod tests {
 					.unwrap()
 			);
 
-			let (ee_key, _) = KeyPair::generate().unwrap();
+			let (ee_key, _) = test_provider().generate(&ECDSA_P384_SHA384, None).unwrap();
 			let ee_params = CertificateParams {
 				use_authority_key_identifier_extension: true,
 				..CertificateParams::default()
 			};
-			let ee_cert = ee_params.signed_by(&ee_key, &ca).unwrap();
+			let ee_cert = ee_params.signed_by(&ee_key, &ca, test_provider()).unwrap();
 
 			let (_, x509_ee) = x509_parser::parse_x509_certificate(ee_cert.der()).unwrap();
 			assert_eq!(
@@ -1037,7 +1047,12 @@ mod tests {
 	}
 }
 
-#[cfg(all(test, unix, feature = "x509-parser"))]
+#[cfg(all(
+	test,
+	unix,
+	feature = "x509-parser",
+	any(feature = "aws_lc_rs", feature = "fips")
+))]
 mod external_signer_tests {
 	use openssl::hash::MessageDigest;
 	use openssl::pkey::{PKey, Private};
@@ -1047,7 +1062,10 @@ mod external_signer_tests {
 	use x509_parser::extensions::ParsedExtension;
 
 	use super::*;
-	use crate::{key_alg, sig_alg, PublicKeyAlgorithm, SignatureAlgorithm, SubjectPublicKeyInfo};
+	use crate::{
+		key_alg, sig_alg, test_provider, PublicKeyAlgorithm, SignatureAlgorithm,
+		SubjectPublicKeyInfo,
+	};
 
 	#[test]
 	fn issue_from_der() {
@@ -1066,7 +1084,7 @@ mod external_signer_tests {
 			use_authority_key_identifier_extension: true,
 			..CertificateParams::default()
 		};
-		let leaf = params.signed_by(&spki, &issuer).unwrap();
+		let leaf = params.signed_by(&spki, &issuer, test_provider()).unwrap();
 
 		let (_, parsed) = x509_parser::parse_x509_certificate(leaf.der()).unwrap();
 		assert!(parsed.iter_extensions().any(|ext| matches!(
@@ -1140,7 +1158,11 @@ L2Fl4tgIQ5tyaTpu9gpJZvPU0VZ/j+1Jdk1c9PJ6xhCjof4nzI9YsLbI8lPtu8K/
 Ng==
 -----END CERTIFICATE-----"#;
 
-#[cfg(all(test, feature = "x509-parser", any(unix, feature = "crypto")))]
+#[cfg(all(
+	test,
+	feature = "x509-parser",
+	any(feature = "aws_lc_rs", feature = "fips")
+))]
 const CA_KEY_PEM: &str = r#"-----BEGIN PRIVATE KEY-----
 MIIJQQIBADANBgkqhkiG9w0BAQEFAASCCSswggknAgEAAoICAQCl8mbL+2cHpPcn
 OeCF1owpDMFOHgzM/VMNOlhExYWbWrsA6OLrAnmCWv+8fEWWxnCPfbP7zjB4yHVc

@@ -8,8 +8,8 @@ use pki_types::PrivateKeyDer;
 use rcgen::DnValue::PrintableString;
 use rcgen::{
 	serialize_private_key_pem, BasicConstraints, Certificate, CertificateParams, CertifiedIssuer,
-	DistinguishedName, DnType, Error, ExtendedKeyUsagePurpose, GeneralName, KeyPair,
-	KeyUsagePurpose, PathLenConstraint,
+	CryptoProvider, DistinguishedName, DnType, Error, ExtendedKeyUsagePurpose, GeneralName,
+	KeyUsagePurpose, PathLenConstraint, SigningKey,
 };
 
 /// Builder to configure TLS [CertificateParams] to be finalized
@@ -90,9 +90,9 @@ impl CaBuilder {
 	}
 	/// build `Ca` Certificate.
 	pub fn build(self) -> Result<Ca, rcgen::Error> {
-		let (key_pair, key_der) = KeyPair::generate_for(self.alg.into())?;
+		let (key_pair, key_der) = provider().generate(self.alg.into(), None)?;
 		Ok(Ca {
-			issuer: CertifiedIssuer::self_signed(self.params, key_pair)?,
+			issuer: CertifiedIssuer::self_signed(self.params, key_pair, provider())?,
 			key_der,
 		})
 	}
@@ -101,7 +101,7 @@ impl CaBuilder {
 /// End-entity [Certificate]
 #[derive(Debug)]
 pub struct Ca {
-	issuer: CertifiedIssuer<'static, KeyPair>,
+	issuer: CertifiedIssuer<'static, Box<dyn SigningKey + Send + Sync>>,
 	key_der: PrivateKeyDer<'static>,
 }
 
@@ -186,8 +186,10 @@ impl EndEntityBuilder {
 	}
 	/// build `EndEntity` Certificate.
 	pub fn build(self, issuer: &Ca) -> Result<EndEntity, rcgen::Error> {
-		let (key_pair, key_der) = KeyPair::generate_for(self.alg.into())?;
-		let cert = self.params.signed_by(&key_pair, &issuer.issuer)?;
+		let (key_pair, key_der) = provider().generate(self.alg.into(), None)?;
+		let cert = self
+			.params
+			.signed_by(&key_pair, &issuer.issuer, provider())?;
 		Ok(EndEntity { cert, key_der })
 	}
 }
@@ -292,6 +294,10 @@ impl PemCertifiedKey {
 
 		Ok(())
 	}
+}
+
+fn provider() -> &'static dyn CryptoProvider {
+	rcgen::crypto::aws_lc_rs::default_provider()
 }
 
 #[cfg(test)]
@@ -483,19 +489,43 @@ mod tests {
 
 	#[test]
 	fn key_pair_algorithm_to_keypair() -> anyhow::Result<()> {
-		let (keypair, _) = KeyPair::generate_for(KeyPairAlgorithm::Ed25519.into())?;
-		assert!(keypair.is_compatible(&rcgen::ED25519));
+		let (keypair, _) = provider().generate(KeyPairAlgorithm::Ed25519.into(), None)?;
+		assert_eq!(
+			(keypair.key_algorithm(), keypair.algorithm()),
+			(
+				rcgen::ED25519.key_algorithm(),
+				rcgen::ED25519.signature_algorithm()
+			)
+		);
 
-		let (keypair, _) = KeyPair::generate_for(KeyPairAlgorithm::EcdsaP256.into())?;
-		assert!(keypair.is_compatible(&rcgen::ECDSA_P256_SHA256));
+		let (keypair, _) = provider().generate(KeyPairAlgorithm::EcdsaP256.into(), None)?;
+		assert_eq!(
+			(keypair.key_algorithm(), keypair.algorithm()),
+			(
+				rcgen::ECDSA_P256_SHA256.key_algorithm(),
+				rcgen::ECDSA_P256_SHA256.signature_algorithm()
+			)
+		);
 
-		let (keypair, _) = KeyPair::generate_for(KeyPairAlgorithm::EcdsaP384.into())?;
-		assert!(keypair.is_compatible(&rcgen::ECDSA_P384_SHA384));
+		let (keypair, _) = provider().generate(KeyPairAlgorithm::EcdsaP384.into(), None)?;
+		assert_eq!(
+			(keypair.key_algorithm(), keypair.algorithm()),
+			(
+				rcgen::ECDSA_P384_SHA384.key_algorithm(),
+				rcgen::ECDSA_P384_SHA384.signature_algorithm()
+			)
+		);
 
 		#[cfg(feature = "aws_lc_rs")]
 		{
-			let (keypair, _) = KeyPair::generate_for(KeyPairAlgorithm::EcdsaP521.into())?;
-			assert!(keypair.is_compatible(&rcgen::ECDSA_P521_SHA512));
+			let (keypair, _) = provider().generate(KeyPairAlgorithm::EcdsaP521.into(), None)?;
+			assert_eq!(
+				(keypair.key_algorithm(), keypair.algorithm()),
+				(
+					rcgen::ECDSA_P521_SHA512.key_algorithm(),
+					rcgen::ECDSA_P521_SHA512.signature_algorithm()
+				)
+			);
 		}
 
 		Ok(())
