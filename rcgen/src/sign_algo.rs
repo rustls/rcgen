@@ -207,13 +207,25 @@ impl Hash for SignatureAlgorithm {
 }
 
 impl SignatureAlgorithm {
-	/// The supported signature algorithm identified by `oid`, if any
+	/// The supported signature algorithm matching a parsed `AlgorithmIdentifier`
 	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
-	pub(crate) fn from_oid(oid: &[u64]) -> Option<&'static Self> {
+	pub(crate) fn from_alg_id(
+		alg_id: &x509_parser::x509::AlgorithmIdentifier<'_>,
+	) -> Result<&'static Self, Error> {
+		use x509_parser::prelude::FromDer;
+
 		Self::ALGORITHMS
 			.iter()
-			.find(|alg| alg.oid_components == oid)
+			.find(|alg| {
+				let der = yasna::construct_der(|writer| alg.write_alg_ident(writer));
+				let Ok((rest, parsed)) = x509_parser::x509::AlgorithmIdentifier::from_der(&der)
+				else {
+					return false;
+				};
+				rest.is_empty() && &parsed == alg_id
+			})
 			.copied()
+			.ok_or(Error::UnsupportedSignatureAlgorithm)
 	}
 
 	/// Writes the algorithm identifier as it appears inside a signature
@@ -617,5 +629,42 @@ mod tests {
 				assert!(alg_i != alg_j || hash(alg_i) == hash(alg_j));
 			}
 		}
+	}
+
+	#[cfg(all(feature = "crypto", feature = "x509-parser"))]
+	#[test]
+	fn signature_algorithm_requires_matching_params() {
+		use x509_parser::prelude::FromDer;
+		use yasna::models::ObjectIdentifier;
+
+		let without_params = yasna::construct_der(|writer| {
+			writer.write_sequence(|writer| {
+				writer.next().write_oid(&ObjectIdentifier::from_slice(&[
+					1, 2, 840, 113549, 1, 1, 11,
+				]));
+			});
+		});
+		let (rest, alg_id) =
+			x509_parser::x509::AlgorithmIdentifier::from_der(&without_params).unwrap();
+		assert!(rest.is_empty());
+		assert_eq!(
+			SignatureAlgorithm::from_alg_id(&alg_id).unwrap_err(),
+			Error::UnsupportedSignatureAlgorithm
+		);
+
+		let with_null = yasna::construct_der(|writer| {
+			writer.write_sequence(|writer| {
+				writer.next().write_oid(&ObjectIdentifier::from_slice(&[
+					1, 2, 840, 113549, 1, 1, 11,
+				]));
+				writer.next().write_null();
+			});
+		});
+		let (rest, alg_id) = x509_parser::x509::AlgorithmIdentifier::from_der(&with_null).unwrap();
+		assert!(rest.is_empty());
+		assert_eq!(
+			SignatureAlgorithm::from_alg_id(&alg_id).unwrap(),
+			&sig_alg::RSA_PKCS1_SHA256
+		);
 	}
 }
