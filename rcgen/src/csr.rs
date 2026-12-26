@@ -89,14 +89,7 @@ impl CertificateSigningRequestParams {
 		let csr = x509_parser::certification_request::X509CertificationRequest::from_der(csr)
 			.map_err(|_| Error::CouldNotParseCertificationRequest)?
 			.1;
-		let sig_alg_oid = csr
-			.signature_algorithm
-			.algorithm
-			.iter()
-			.ok_or(Error::CouldNotParseCertificationRequest)?
-			.collect::<Vec<_>>();
-		let sig_alg = SignatureAlgorithm::from_oid(&sig_alg_oid)
-			.ok_or(Error::UnsupportedSignatureAlgorithm)?;
+		let sig_alg = SignatureAlgorithm::from_alg_id(&csr.signature_algorithm)?;
 
 		csr.verify_signature()
 			.map_err(|_| Error::InvalidCertificationRequestSignature)?;
@@ -318,6 +311,49 @@ mod tests {
 		assert_eq!(
 			CertificateSigningRequestParams::from_der(&csr.into()).unwrap_err(),
 			Error::SignatureAlgorithmMismatch
+		);
+	}
+
+	#[test]
+	fn reject_signature_algorithm_with_unexpected_params() {
+		use yasna::models::ObjectIdentifier;
+
+		use crate::{Error, KeyPair, PublicKeyData, SigningKey};
+
+		let (key_pair, _) = KeyPair::generate_for(&crate::ECDSA_P256_SHA256).unwrap();
+		assert_eq!(key_pair.algorithm(), &crate::sig_alg::ECDSA_SHA256);
+		let info = yasna::construct_der(|writer| {
+			writer.write_sequence(|writer| {
+				writer.next().write_u8(0);
+				writer.next().write_sequence(|_| {});
+				writer.next().write_der(&key_pair.subject_public_key_info());
+				writer
+					.next()
+					.write_tagged_implicit(yasna::Tag::context(0), |writer| {
+						writer.write_set(|_| {})
+					});
+			});
+		});
+		let signature = key_pair.sign(&info).unwrap();
+		let csr = yasna::construct_der(|writer| {
+			writer.write_sequence(|writer| {
+				writer.next().write_der(&info);
+				// ecdsa-with-SHA256 requires absent parameters (RFC 5758), not NULL.
+				writer.next().write_sequence(|writer| {
+					writer
+						.next()
+						.write_oid(&ObjectIdentifier::from_slice(&[1, 2, 840, 10045, 4, 3, 2]));
+					writer.next().write_null();
+				});
+				writer
+					.next()
+					.write_bitvec_bytes(&signature, signature.len() * 8);
+			});
+		});
+
+		assert_eq!(
+			CertificateSigningRequestParams::from_der(&csr.into()).unwrap_err(),
+			Error::UnsupportedSignatureAlgorithm
 		);
 	}
 }
